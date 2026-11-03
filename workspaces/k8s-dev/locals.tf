@@ -43,6 +43,7 @@ locals {
     "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
     "app.kubernetes.io/part-of"  = "coder"
     "com.coder.resource"         = "true"
+    "com.coder.network-api"      = "true"
     "com.coder.workspace.id"     = data.coder_workspace.me.id
     "com.coder.workspace.name"   = data.coder_workspace.me.name
     "com.coder.user.id"          = data.coder_workspace_owner.me.id

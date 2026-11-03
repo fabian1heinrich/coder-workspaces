@@ -17,7 +17,8 @@ Coder Community Edition; layer ownership; and a lean `Justfile`.
   workspace proxies, HA, quotas, enforced scheduling, audit logging, AI Gateway, and Agent Firewall.
 - Verify new features against current official Coder edition documentation.
 - Use built-in provisioners. Put the offline Terraform provider mirror in the
-  control-plane image and grant only required, namespace-scoped permissions.
+  control-plane image and grant only required, namespace-scoped permissions,
+  except the pinned Kubernetes provider's cluster-scoped, list-only CRD discovery.
 
 ## Architecture
 
@@ -42,23 +43,34 @@ Keep these layers separate and independently versioned:
 - Publisher runtime: `publisher.Containerfile` owns the reusable, generic Coder CLI runner. It carries no OpenTofu and no provider mirror.
 - Modules/templates: `modules/` owns pinned OpenTofu OCI artifacts and the
   repository-owned `workspace-pod` module; `workspaces/` owns the
-  self-contained workspace templates. A template declares its parameters,
-  agent, and metadata and delegates its Pod and persistent home to
-  `workspace-pod`; never duplicate a pod spec between templates.
+  self-contained workspace templates. The publisher mounts the modules image
+  read-only at `/opt/coder-modules` and bundles referenced upstream sources
+  into each template under `./modules/` before hashing and uploading it.
+  Built-in provisioners resolve these relative sources from the template
+  archive; do not add a modules-image mount to the control plane.
+  A template declares its parameters, agent, and metadata and delegates its
+  Pod and persistent home to `workspace-pod`; never duplicate a pod spec
+  between templates.
 - Projects: `workspaces/python/projects.json` is the single project catalog.
   The build, the CI matrix, and the template derive from it, and a deployment
   enables entries through the per-project digest-pinned image variables.
-- Publishing: `template-publisher/` owns the publisher script and shared Job.
+- Publishing: `template-publisher/` owns the publisher script, shared Job, and
+  shared lifecycle in `zarf.yaml`, imported by development and production.
   Publish with the Coder CLI and keep publication stateless and idempotent:
   name a version after the hash of the template files and published variables.
+  Publication never updates existing workspaces; administrators move selected
+  workspaces to a new template version manually in the Coder UI.
   Do not reintroduce a state backend, lock, or resource import. Credentials
   remain environment-owned.
-- Distribution: `dev/zarf.yaml` deploys the complete local platform from locally
-  built OCI archives, with its publisher overlay in `dev/publisher/`. Production
-  packaging supports published digest-pinned images or local OCI archives.
+- Distribution: `dev/zarf.yaml` deploys the complete local platform
+  from locally built OCI archives, with its publisher overlay in `dev/publisher/`.
+  Development imports the `local` flavor of the image components from
+  `release/images/zarf.yaml`. Keep its `registry` and `local` flavors grouped
+  into runtimes, modules, tooling, projects, and publisher. Production packaging
+  selects published digest-pinned images or local OCI archives with `--flavor`.
   Keep those three packaging entry points in the root `Justfile`.
-- Production: `release/images-registry.yaml` and `release/images-local.yaml`
-  are mirror-only; `release/publish.yaml` is deployed
+- Production: both flavors of `release/images/zarf.yaml` are mirror-only;
+  `release/zarf.yaml` is deployed
   with `zarf package deploy --connected` so independently mirrored image
   references are not imported or rewritten, and carries the publisher script,
   its Job and identity, and the template payload. Its overlay is in
@@ -75,10 +87,10 @@ Keep these layers separate and independently versioned:
   The token remains in the Secret and Helm release history; the operator revokes
   it in Coder after every attempt. Never put token values in source, release
   media, or configuration files. Do not add Secret cleanup hooks.
-  The consuming platform owns the registry, Git access, project images, the
-  resources required by the fixed contract, and mounting the mirrored Coder
-  modules image at
-  `/opt/coder-modules` on its control plane. Actual workspace resources remain
+  The consuming platform owns the registry, Git access, project images, and
+  resources required by the fixed contract. Mirror the modules image before
+  publication and grant the publisher's pull Secret access to it; the package
+  mounts that image in the publisher Job. Actual workspace resources remain
   in the independently configured Coder namespace.
 
 ## Air-gap and Kubernetes rules
@@ -91,13 +103,18 @@ Keep these layers separate and independently versioned:
 - Set explicit requests and limits with restricted pod defaults: non-root, no privilege escalation, and dropped capabilities.
 - Keep secrets out of images, packages, and committed manifests.
 - Keep the standalone local development package at `0.1.0`, and omit
-  `metadata.version` from any imported component definitions. Derive the
-  production publication and images package versions from committed `HEAD` as
+  `metadata.version` from definitions used only for imports. Standalone packages
+  may also supply imported components; their package metadata is not inherited.
+  Derive production publication and images package versions from committed `HEAD` as
   `YYYY.MM.DD-g<12-character-sha>`. Never overwrite a published production
   release.
 
 ## Working conventions
 
+- Use `zarf.yaml` for the primary definition in each owning directory and package
+  flavors for image source variants. Give additional definitions descriptive
+  names ending in `.zarf.yaml`. Keep package metadata names descriptive for
+  transferred archives.
 - Keep the root `Justfile` to compact build, packaging, release, deployment,
   and kind-cluster helpers. Prefer a short Just recipe over a long README shell
   block, but do not hide operations in wrapper scripts. Public recipes take no

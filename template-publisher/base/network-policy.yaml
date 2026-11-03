@@ -29,3 +29,10 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: coder
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: coder
+              app.kubernetes.io/instance: coder
+      ports:
+        - protocol: TCP
+          port: 8080

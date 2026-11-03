@@ -7,7 +7,7 @@ resources:
   - serviceaccount.yaml
 
 # The publisher code is immutable package payload. Environment-specific,
-# non-secret values are supplied by a ConfigMap generated in each overlay.
+# non-secret variables files are supplied by a ConfigMap in each overlay.
 configMapGenerator:
   - name: coder-template-publisher
     files:

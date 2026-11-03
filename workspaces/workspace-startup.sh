@@ -18,37 +18,29 @@ python_config_dir="${CODER_PYTHON_CONFIG_DIR:-/opt/project-config}"
 # image environment variable must not silently skip Python initialization.
 python_environment="${1:-}"
 
-# Image volumes are immutable for a given digest, so the file names and sizes
-# of the payload identify it without reading every byte at startup.
-payload_fingerprint() {
-  for vsix in "${vsix_dir}"/*.vsix; do
-    [ -e "${vsix}" ] || continue
-    printf '%s %s\n' "${vsix##*/}" "$(wc -c < "${vsix}")"
-  done | LC_ALL=C sort | sha256sum | cut -d' ' -f1
-}
-
-payload_count() {
-  count=0
-  for vsix in "${vsix_dir}"/*.vsix; do
-    [ -e "${vsix}" ] || continue
-    count=$((count + 1))
-  done
-  printf '%s\n' "${count}"
-}
-
 sync_extensions() {
-  [ -d "${vsix_dir}" ] || return 0
-  [ "$(payload_count)" -gt 0 ] || return 0
+  # The shared Pod module supplies the digest of this exact image volume. It
+  # identifies changed contents even when all file names and sizes stay equal.
+  fingerprint="${CODER_VSIX_IMAGE_DIGEST:?CODER_VSIX_IMAGE_DIGEST is required}"
+  if [ ! -d "${vsix_dir}" ] || [ ! -r "${vsix_dir}" ] || [ ! -x "${vsix_dir}" ]; then
+    printf 'workspace-startup: VSIX payload directory is missing or unreadable: %s\n' "${vsix_dir}" >&2
+    return 1
+  fi
 
-  fingerprint="$(payload_fingerprint)"
   if [ "$(cat "${extensions_dir}/${payload_marker}" 2>/dev/null || true)" = "${fingerprint}" ]; then
     return 0
   fi
 
   staging="${extensions_dir}.staging"
   previous="${extensions_dir}.previous"
+  # Recover the previous set if an interrupted swap left only the backup.
+  if [ ! -e "${extensions_dir}" ] && [ -d "${previous}" ]; then
+    mv -- "${previous}" "${extensions_dir}"
+  fi
   rm -rf -- "${staging}" "${previous}"
   mkdir -p -- "${staging}"
+  # An empty mounted payload intentionally installs an empty set, withdrawing
+  # every previously managed extension. A missing mount is an error above.
   for vsix in "${vsix_dir}"/*.vsix; do
     [ -e "${vsix}" ] || continue
     "${code_server_prefix}/bin/code-server" \

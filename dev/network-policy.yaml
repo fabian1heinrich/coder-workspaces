@@ -6,8 +6,9 @@ metadata:
   labels:
     app.kubernetes.io/part-of: coder
 spec:
-  # Cover the Coder server, its built-in provisioners, administrative Jobs,
-  # workspace pods, and any future pod added to this namespace.
+  # Default egress for every Pod in this namespace is DNS only. The policies
+  # below add destinations for specific workloads; keep broad CIDRs out of this
+  # policy because NetworkPolicy allowances combine additively.
   podSelector: {}
   policyTypes:
     - Egress
@@ -27,28 +28,120 @@ spec:
         - protocol: TCP
           port: 53
 
-    # Coder, PostgreSQL, workspace agents, and the packaged Zarf services are
-    # the explicitly supported in-cluster runtime dependencies.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: coder-control-plane
+  namespace: coder
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: coder
+      app.kubernetes.io/instance: coder
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # The local UI uses kubectl port-forward. Agents and the publisher use the
+    # Service; bootstrap runs inside Coder and also calls that Service.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: coder-workspace
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: coder
+              app.kubernetes.io/instance: coder
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: coder-template-publisher
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: coder-template-publisher
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
     - to:
         - namespaceSelector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values:
-                  - coder
-                  - cnpg
-                  - zarf
-
-    # Permit private internal endpoints, including the Kubernetes API endpoint
-    # and explicitly documented internal artifact services, while rejecting
-    # public IPv4 and IPv6 destinations. Network-edge controls remain the final
-    # boundary for organization-specific non-RFC1918 routes.
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: "###ZARF_VAR_CLUSTER_NAME###"
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: coder
+              app.kubernetes.io/instance: coder
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workspace-network
+  namespace: coder
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: coder-workspace
+  policyTypes:
+    - Ingress
+    - Egress
+  # CODER_BLOCK_DIRECT=true keeps local workspace connections on Coder's relay.
+  # Deny Pod-initiated inbound traffic, subject to the CNI's node-traffic exceptions.
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: coder
+              app.kubernetes.io/instance: coder
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: zarf
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gitea
+              app.kubernetes.io/instance: zarf-gitea
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubernetes-api-access
+  namespace: coder
+spec:
+  # Only Coder's provisioners and the operations template need the local API.
+  podSelector:
+    matchLabels:
+      com.coder.network-api: "true"
+  policyTypes:
+    - Egress
+  egress:
+    # The local profile uses IPv4 and API endpoint port 6443. Deployment reads
+    # the actual endpoint addresses; it never grants an entire node subnet.
+    - to:
+        ###ZARF_VAR_KUBERNETES_API_PEERS###
+      ports:
+        - protocol: TCP
+          port: 6443
+    # Include the Service address for CNIs evaluating egress before DNAT.
     - to:
         - ipBlock:
-            cidr: 10.0.0.0/8
-        - ipBlock:
-            cidr: 172.16.0.0/12
-        - ipBlock:
-            cidr: 192.168.0.0/16
-        - ipBlock:
-            cidr: fd00::/8
+            cidr: "###ZARF_VAR_KUBERNETES_API_SERVICE_IP###/32"
+      ports:
+        - protocol: TCP
+          port: 443

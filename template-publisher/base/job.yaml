@@ -34,9 +34,6 @@ spec:
           command:
             - /bin/bash
             - /source/publisher/publish.sh
-          envFrom:
-            - configMapRef:
-                name: template-publisher-environment
           env:
             - name: CODER_URL
               value: http://coder.coder.svc.cluster.local
@@ -62,6 +59,9 @@ spec:
             - name: publisher-source
               mountPath: /source/publisher
               readOnly: true
+            - name: publisher-variables
+              mountPath: /source/variables
+              readOnly: true
             - name: python-template-source
               mountPath: /source/python-template
               readOnly: true
@@ -71,6 +71,9 @@ spec:
             - name: workspace-pod-source
               mountPath: /source/workspace-pod
               readOnly: true
+            - name: coder-modules
+              mountPath: /opt/coder-modules
+              readOnly: true
             - name: workspace
               mountPath: /workspace
             - name: tmp
@@ -79,6 +82,10 @@ spec:
         - name: publisher-source
           configMap:
             name: coder-template-publisher
+            defaultMode: 0444
+        - name: publisher-variables
+          configMap:
+            name: template-publisher-variables
             defaultMode: 0444
         - name: python-template-source
           configMap:
@@ -92,6 +99,11 @@ spec:
           configMap:
             name: coder-template-workspace-pod
             defaultMode: 0444
+        - name: coder-modules
+          image:
+            # Each package overlay supplies its registry and pinned digest.
+            reference: coder-modules
+            pullPolicy: IfNotPresent
         - name: workspace
           emptyDir: {}
         - name: tmp

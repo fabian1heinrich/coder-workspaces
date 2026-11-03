@@ -1,6 +1,6 @@
 variable "start_count" {
   type        = number
-  description = "1 while the workspace is started, 0 while it is stopped. The persistent home claim is kept in both states."
+  description = "1 while the workspace is started, 0 while it is stopped. The Deployment and agent Secret follow this lifecycle; the persistent home claim is kept in both states."
 
   validation {
     condition     = contains([0, 1], var.start_count)
@@ -30,7 +30,7 @@ variable "home_claim_name" {
 
 variable "labels" {
   type        = map(string)
-  description = "Labels applied to the Deployment, its Pods, and the home claim."
+  description = "Labels applied to the Deployment, its Pods, agent Secret, and home claim."
 }
 
 variable "selector_labels" {
@@ -171,7 +171,7 @@ variable "agent_init_script" {
 
 variable "agent_token" {
   type        = string
-  description = "Coder agent token."
+  description = "Coder agent token stored in a workspace Secret and referenced by the Pod."
   sensitive   = true
 }
 

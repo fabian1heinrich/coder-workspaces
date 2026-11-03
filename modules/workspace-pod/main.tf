@@ -8,6 +8,8 @@
 # copies.
 
 locals {
+  agent_secret_name = "${var.deployment_name}-agent"
+
   # Platform payloads are mounted read-only; only /home/coder and /tmp are
   # writable, which is what keeps user state separable from platform state.
   base_volume_mounts = [
@@ -79,12 +81,18 @@ locals {
 
   base_environment = concat(
     [
-      # Coder supplies the agent token as a plain environment value. Anyone
-      # able to read workspace Pods in this namespace can use it, so keep
-      # namespace read access restricted.
       {
-        name  = "CODER_AGENT_TOKEN"
-        value = var.agent_token
+        name = "CODER_AGENT_TOKEN"
+        valueFrom = {
+          secretKeyRef = {
+            name = local.agent_secret_name
+            key  = "token"
+          }
+        }
+      },
+      {
+        name  = "CODER_VSIX_IMAGE_DIGEST"
+        value = split("@", var.vsix_image)[1]
       },
       {
         name  = "CODER_AGENT_DEVCONTAINERS_ENABLE"
@@ -198,6 +206,23 @@ resource "kubernetes_persistent_volume_claim_v1" "home" {
   }
 }
 
+# Match the Deployment lifecycle: stopping a workspace removes its token Secret
+# while keeping the persistent home. The token remains in Coder-managed state.
+resource "kubernetes_secret_v1" "agent" {
+  count = var.start_count
+
+  metadata {
+    name      = local.agent_secret_name
+    namespace = var.namespace
+    labels    = var.labels
+  }
+
+  type = "Opaque"
+  data = {
+    token = var.agent_token
+  }
+}
+
 resource "kubernetes_manifest" "workspace" {
   count = var.start_count
 
@@ -212,7 +237,8 @@ resource "kubernetes_manifest" "workspace" {
     }
     spec = {
       replicas                = 1
-      revisionHistoryLimit    = 1
+      # Do not retain old ReplicaSets with inline tokens from earlier templates.
+      revisionHistoryLimit    = 0
       progressDeadlineSeconds = 300
       selector = {
         matchLabels = var.selector_labels
@@ -223,6 +249,11 @@ resource "kubernetes_manifest" "workspace" {
       template = {
         metadata = {
           labels = var.labels
+          # Secret-backed environment values are read at container creation.
+          # A changed Secret must roll the Pod without exposing the token here.
+          annotations = {
+            "com.coder.agent-secret-version" = kubernetes_secret_v1.agent[count.index].metadata[0].resource_version
+          }
         }
         spec = {
           automountServiceAccountToken = false

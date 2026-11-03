@@ -9,8 +9,10 @@ This directory owns two Coder templates for disconnected Kubernetes:
 
 ## Runtime behavior
 
-Both templates create their Pod and persistent home through the shared
-[`workspace-pod`](../modules/workspace-pod/README.md) module in the Coder
+Both templates carry their upstream module sources under `./modules/` in the
+published archive. Each revision retains its own sources independently of later
+module image releases. Both create their Pod and persistent home through the
+shared [`workspace-pod`](../modules/workspace-pod/README.md) module in the Coder
 template archive, so they persist `/home/coder`, request and limit CPU and
 memory, limit ephemeral storage, and run as UID/GID 1000 with the restricted
 pod defaults identically.
@@ -23,10 +25,13 @@ marketplaces, or public artifact registries.
 Startup is `workspace-startup` from the workspace image, not shell embedded in
 the template. It reconciles the approved extension set and, when the image
 contains a managed Python project, materializes its locked environment before
-the Coder agent starts. Extensions are platform state, so the set is rebuilt
-from `/opt/vsix` whenever that payload changes and left untouched when it has
-not, which keeps a withdrawn VSIX from surviving in the persistent home
-directory.
+the Coder agent starts. The shared Pod module passes the mounted VSIX image's
+digest as `CODER_VSIX_IMAGE_DIGEST`. A changed digest rebuilds the installed set
+from `/opt/vsix`; an empty payload clears it, while a missing mount fails startup.
+An unchanged digest leaves the installed directory untouched, including user
+changes. This manages the supplied baseline rather than enforcing installed
+contents continuously. Publish the matching template and rebuilt runtime images
+together when changing this startup contract.
 
 Repository authentication is deployment-owned. `git_auth_mode` explicitly
 selects `anonymous`, `secret`, or `external-auth`. Secret mode consumes a
@@ -42,14 +47,27 @@ workspace](k8s-dev/README.md) documentation for template-specific behavior.
 The `k8s-dev` environment mounts no ServiceAccount token. Users supply
 `~/.kube/config` in their persistent home directory.
 
+Agent credentials live in a per-workspace Secret referenced by the Pod's
+environment. Stopping the workspace removes that Secret along with the
+Deployment. Updating an older workspace to this template replaces its Pod and
+removes obsolete ReplicaSets after the rollout completes; retained template
+versions and Coder-managed OpenTofu state still require privileged access.
+
 ## Cluster requirements
 
 - amd64 nodes and Coder Community 2.36.0 with the provider versions pinned in
   the control-plane Containerfiles.
-- The Coder modules image mounted read-only at `/opt/coder-modules` on the
-  control plane that runs the built-in provisioners. Templates resolve the
-  pinned upstream modules from it; the shared `workspace-pod` module is bundled
-  in each template archive.
+- The built-in provisioner identity needs the namespace-scoped workspace
+  resource permissions, including `create`, `get`, `patch`, and `delete` on
+  Secrets for agent credentials, and the pinned Kubernetes provider's
+  cluster-scoped, list-only CRD discovery permission. See the local
+  [Role exception](../dev/crd-discovery-rbac.yaml); it grants no custom resource
+  access or cluster-wide workspace management.
+- The publisher must be able to pull the package's pinned modules image from
+  the internal registry and mount it read-only at `/opt/coder-modules`.
+  Publication bundles upstream sources and `workspace-pod` into each template
+  archive; the built-in provisioner uses that archive and its offline provider
+  mirror. See [module distribution and migration](../modules/README.md).
 - Kubernetes and a compatible CRI supporting `spec.volumes[].image`. Image
   volumes are [stable and enabled by default in Kubernetes
   1.36](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/).
@@ -63,6 +81,20 @@ The `k8s-dev` environment mounts no ServiceAccount token. Users supply
 - A default StorageClass or an explicit `home_storage_class`, plus a CNI that
   enforces the platform egress policy. The StorageClass must support volume
   expansion to grow an existing home disk.
+
+The [local cluster profile](../dev/README.md) pins the node image used by the
+kind helper. Before accepting another cluster/runtime combination, confirm image
+volumes pull through the internal registry, `/opt/code-server/bin/code-server`
+executes from its read-only mount, home storage survives Pod replacement, and
+the CNI enforces the intended traffic rules.
+
+The consuming platform owns workspace network policy: allow DNS, the Coder API
+and relay, configured Git, and explicitly required internal services. `k8s-dev`
+adds `com.coder.network-api=true` for policies allowing approved Kubernetes API
+endpoints; the label itself grants no RBAC permissions. The local package denies
+ordinary Pod ingress and uses Coder's relay. Platforms enabling direct agent
+connections must also allow that traffic. Kubernetes node-traffic exceptions
+mean NetworkPolicy alone cannot isolate credentials or the hosting API.
 
 ## Build and release
 

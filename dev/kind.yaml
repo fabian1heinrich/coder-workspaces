@@ -1,0 +1,12 @@
+# Node image from https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0.
+# Kubernetes 1.36.4; the v0.33.0 base builds containerd 2.3.4.
+# Upgrade this digest with its kind release and review image-volume support.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  ipFamily: ipv4
+  podSubnet: 10.244.0.0/16
+  serviceSubnet: 10.96.0.0/16
+nodes:
+  - role: control-plane
+    image: docker.io/kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed

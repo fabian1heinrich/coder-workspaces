@@ -123,7 +123,7 @@ data "coder_parameter" "cpu" {
   type         = "number"
   form_type    = "slider"
   default      = local.workspace_size.cpu
-  order        = 9
+  order        = 10
   mutable      = true
   icon         = "/icon/memory.svg"
 
@@ -142,7 +142,7 @@ data "coder_parameter" "memory" {
   type         = "number"
   form_type    = "slider"
   default      = local.workspace_size.memory
-  order        = 10
+  order        = 11
   mutable      = true
   icon         = "/icon/memory.svg"
 
@@ -159,7 +159,7 @@ data "coder_parameter" "home_disk_size" {
   type         = "number"
   form_type    = "slider"
   default      = local.default_home_disk_size
-  order        = 11
+  order        = 8
   mutable      = true
   icon         = "/emojis/1f4be.png"
 
@@ -214,7 +214,7 @@ data "coder_parameter" "customize_specs" {
   type         = "bool"
   form_type    = "switch"
   default      = false
-  order        = 8
+  order        = 9
   mutable      = true
   icon         = "/icon/memory.svg"
 }

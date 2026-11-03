@@ -1,0 +1,123 @@
+kind: ZarfPackageConfig
+
+metadata:
+  name: coder-workspaces-artifacts
+  version: "###ZARF_PKG_TMPL_RELEASE_ID###"
+  description: Mirror production Coder workspace and publisher images
+  architecture: amd64
+
+# Select registry or local with --flavor. Development imports the local
+# components; package metadata, including RELEASE_ID, is not inherited.
+# Runtime/project digests verified against Actions run 40536090561 (6732c3f).
+# Imports resolve archive paths before package templates. Keep the leading /
+# literal so Zarf does not rebase these paths against this directory.
+# Just supplies the absolute BUILD_DIR with its leading / removed.
+components:
+  - name: workspace-runtime
+    description: Python and Kubernetes operations workspace runtimes 0.1.0
+    required: true
+    only:
+      flavor: registry
+    images:
+      - registry.invalid/fabian1heinrich/coder-workspaces/python-workspace:sha-6732c3fd1b4fe30680be4956ebe9901a97058aa6@sha256:37954a40fd65d61453492eb7aa0b9d66635c73af8e1537bc9a43f8129bec19cf
+      - registry.invalid/fabian1heinrich/coder-workspaces/k8s-workspace:sha-6732c3fd1b4fe30680be4956ebe9901a97058aa6@sha256:1cd00c86aa816097a5909361b88898498dd504f6c5eda46091543c9f92d007b6
+
+  - name: workspace-runtime
+    description: Locally built Python and Kubernetes operations workspace runtimes
+    required: true
+    only:
+      flavor: local
+    imageArchives:
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/python-workspace.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/python-workspace:local
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/k8s-workspace.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/k8s-workspace:local
+
+  # Advance this image only when modules.lock or modules/Containerfile changes;
+  # workspace-pod is bundled from this checkout. The publisher mounts this
+  # digest and bundles referenced upstream sources into each template archive.
+  - name: coder-modules
+    description: Pinned upstream OpenTofu module payload
+    required: true
+    only:
+      flavor: registry
+    images:
+      - registry.invalid/fabian1heinrich/coder-workspaces/coder-modules:sha-36f435f0b3de849e4704f6eed45236f8645e6166@sha256:e4f10be5f9c6253c98ddce8d4f1b836c80463f78c1efcb8da0179955265136ba
+
+  - name: coder-modules
+    description: Locally built read-only OpenTofu module payload
+    required: true
+    only:
+      flavor: local
+    imageArchives:
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/coder-modules.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/coder-modules:local
+
+  - name: workspace-tooling
+    description: Read-only code-server and VSIX payloads 0.1.0
+    required: true
+    only:
+      flavor: registry
+    images:
+      - registry.invalid/fabian1heinrich/coder-workspaces/code-server:sha-36f435f0b3de849e4704f6eed45236f8645e6166@sha256:dd63e14c38e2a60b165f90b86d72c05ebf0faae2b54ce6cf38a30ec7c4bd84e1
+      - registry.invalid/fabian1heinrich/coder-workspaces/python-vsix:sha-36f435f0b3de849e4704f6eed45236f8645e6166@sha256:c16f4cf49bdaf1136e78b0cd7e05f78ec72909bce78502fb5fa09ea01ee047cd
+      - registry.invalid/fabian1heinrich/coder-workspaces/k8s-vsix:sha-36f435f0b3de849e4704f6eed45236f8645e6166@sha256:94270796aebd22397cac6404eccf6b26275dee4b61c0a662fcba3575edf73836
+
+  - name: workspace-tooling
+    description: Locally built read-only code-server and VSIX payloads
+    required: true
+    only:
+      flavor: local
+    imageArchives:
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/code-server.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/code-server:local
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/python-vsix.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/python-vsix:local
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/k8s-vsix.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/k8s-vsix:local
+
+  - name: project-images
+    description: Optional Python project environments 0.1.0
+    required: true
+    only:
+      flavor: registry
+    images:
+      - registry.invalid/fabian1heinrich/coder-workspaces/deja-doc:sha-6732c3fd1b4fe30680be4956ebe9901a97058aa6@sha256:45bf39bfa234b49e84c962ac091e53aa120ff8d2623592b5ab60caa3306ba7ce
+      - registry.invalid/fabian1heinrich/coder-workspaces/dupe-trooper:sha-6732c3fd1b4fe30680be4956ebe9901a97058aa6@sha256:fc2c9207cefd1793a429207bde4d020768e29a568b8af427e8f6619646385ccc
+
+  - name: project-images
+    description: Locally built optional Python project environments
+    required: true
+    only:
+      flavor: local
+    imageArchives:
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/deja-doc.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/deja-doc:local
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/dupe-trooper.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/dupe-trooper:local
+
+  - name: publisher-runtime
+    description: Offline Coder CLI template publisher runtime
+    required: true
+    only:
+      flavor: registry
+    images:
+      - registry.invalid/fabian1heinrich/coder-workspaces/publisher:sha-36f435f0b3de849e4704f6eed45236f8645e6166@sha256:9ac40c87c7e5ffdcda2ff8aa2bf02f7a310bb0f8bd4061a73c5bc11bb5e4ba37
+
+  - name: publisher-runtime
+    description: Locally built offline Coder CLI template publisher runtime
+    required: true
+    only:
+      flavor: local
+    imageArchives:
+      - path: "/###ZARF_PKG_TMPL_BUILD_DIR_FROM_ROOT###/publisher.oci.tar"
+        images:
+          - registry.invalid/fabian1heinrich/coder-workspaces/publisher:local

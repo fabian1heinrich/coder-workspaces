@@ -39,18 +39,6 @@ RUN set -eu; \
   find /out -type d -exec chmod 0755 {} +; \
   find /out -type f -exec chmod 0644 {} +
 
-# Keep the repository-owned workspace pod module in the payload for artifact
-# provenance. Published templates carry their own copy so a template revision
-# remains self-contained and does not resolve this module through the mount.
-COPY --chmod=0644 modules/workspace-pod/*.tf /out/workspace-pod/
-
-RUN chmod 0755 /out/workspace-pod \
-  && test -x /out/workspace-pod \
-  && test -s /out/workspace-pod/main.tf \
-  && test -s /out/workspace-pod/variables.tf \
-  && test -s /out/workspace-pod/outputs.tf \
-  && test -s /out/workspace-pod/versions.tf
-
 FROM scratch
 
 LABEL org.opencontainers.image.title="Coder OpenTofu modules" \
@@ -62,7 +50,6 @@ LABEL org.opencontainers.image.title="Coder OpenTofu modules" \
   io.coder.module.dotfiles.version="1.4.2" \
   io.coder.module.git-clone.version="2.0.3" \
   io.coder.module.git-config.version="1.0.34" \
-  io.coder.module.workspace-pod.version="0.1.0" \
   io.coder.image-volume.mount-path="/opt/coder-modules"
 
 COPY --from=builder /out/ /

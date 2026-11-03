@@ -1,0 +1,36 @@
+kind: ZarfPackageConfig
+
+metadata:
+  name: coder-template-publisher
+  description: Shared workspace template publication lifecycle
+
+# Consumers supply their own manifest overlay, variables, and constants.
+components:
+  - name: publish-templates
+    description: Replace the template publisher Job and wait for publication
+    actions:
+      onDeploy:
+        before:
+          - cmd: ./zarf tools kubectl -n coder-template-publisher delete job template-publisher --ignore-not-found --cascade=foreground --wait=true --timeout=2m
+            description: Replace the previous publisher Job
+        after:
+          # The generic Job health check also accepts running Jobs.
+          - wait:
+              cluster:
+                kind: Job
+                name: template-publisher
+                namespace: coder-template-publisher
+                condition: Complete=True
+            maxTotalSeconds: 660
+            description: Wait for successful template publication
+        onFailure:
+          - cmd: |
+              ./zarf tools kubectl -n coder-template-publisher get jobs,pods -o wide || true
+              ./zarf tools kubectl -n coder-template-publisher logs job/template-publisher -c publish --tail=100 || true
+            maxTotalSeconds: 30
+            description: Show publisher status and recent logs without hiding the deployment failure
+    healthChecks:
+      - name: template-publisher
+        namespace: coder-template-publisher
+        apiVersion: batch/v1
+        kind: Job

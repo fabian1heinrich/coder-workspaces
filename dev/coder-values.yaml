@@ -1,4 +1,7 @@
 coder:
+  podLabels:
+    com.coder.network-api: "true"
+
   image:
     # The pinned chart concatenates repo and tag. Split @sha256:<digest> at
     # the colon so its rendered image is a valid digest reference.
@@ -59,6 +62,11 @@ coder:
   serviceAccount:
     workspacePerms: true
     enableDeployments: true
+    # kubernetes_secret_v1 uses create/get/patch/delete for agent credentials.
+    extraRules:
+      - apiGroups: [""]
+        resources: ["secrets"]
+        verbs: ["create", "get", "patch", "delete"]
 
   securityContext:
     runAsNonRoot: true
@@ -79,18 +87,11 @@ coder:
   volumes:
     - name: coder-home
       emptyDir: {}
-    - name: coder-modules
-      image:
-        reference: "###ZARF_CONST_CODER_MODULES_IMAGE###"
-        pullPolicy: IfNotPresent
     - name: tmp
       emptyDir: {}
   volumeMounts:
     - name: coder-home
       mountPath: /home/coder
-    - name: coder-modules
-      mountPath: /opt/coder-modules
-      readOnly: true
     - name: tmp
       mountPath: /tmp
 

@@ -9,3 +9,7 @@ spec:
       containers:
         - name: publish
           image: "###ZARF_CONST_PUBLISHER_IMAGE###"
+      volumes:
+        - name: coder-modules
+          image:
+            reference: "###ZARF_CONST_CODER_MODULES_IMAGE###"

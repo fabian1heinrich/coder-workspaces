@@ -83,7 +83,7 @@ resource "coder_metadata" "workspace" {
 
 module "dotfiles" {
   count  = local.enable_dotfiles && local.dotfiles_url != "" ? 1 : 0
-  source = "/opt/coder-modules/dotfiles"
+  source = "./modules/dotfiles"
 
   agent_id        = coder_agent.main.id
   dotfiles_uri    = local.dotfiles_url
@@ -93,13 +93,13 @@ module "dotfiles" {
 }
 
 module "coder_login" {
-  source = "/opt/coder-modules/coder-login"
+  source = "./modules/coder-login"
 
   agent_id = coder_agent.main.id
 }
 
 module "git_config" {
-  source = "/opt/coder-modules/git-config"
+  source = "./modules/git-config"
 
   agent_id              = coder_agent.main.id
   allow_username_change = false
@@ -108,7 +108,7 @@ module "git_config" {
 
 module "git_clone" {
   count  = local.repository == "" ? 0 : 1
-  source = "/opt/coder-modules/git-clone"
+  source = "./modules/git-clone"
 
   agent_id    = coder_agent.main.id
   url         = local.repository_url
@@ -119,7 +119,7 @@ module "git_clone" {
 }
 
 module "code_server" {
-  source = "/opt/coder-modules/code-server"
+  source = "./modules/code-server"
 
   agent_id       = coder_agent.main.id
   folder         = local.workspace_folder

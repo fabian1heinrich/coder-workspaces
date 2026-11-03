@@ -21,17 +21,21 @@ references are paths within the deployment-owned registry: the template
 prepends the registry from its default workspace image and requires every
 selection to be digest-pinned. Custom images must implement the same runtime
 and mounted-payload layouts as the repository-owned defaults.
+These choices provide sandbox flexibility; an internal digest pin does not by
+itself establish platform approval. The supplied VSIX set is a managed baseline,
+and unchanged payloads preserve user changes to the installed extensions.
 
 To add a project:
 
 1. Add its catalog entry and `images/<name>/{pyproject.toml,uv.lock}`. Local image
    builds and the CI matrix follow automatically.
 2. Add its image/repository variables in `variables.tf`, its profile in
-   `locals.tf`, and the matching entries in both publisher overlays.
-3. Wire its image into `dev/zarf.yaml`, `release/images-registry.yaml`,
-   `release/images-local.yaml`, and the image argument/config handling in
-   `Justfile`. Add its deployment inputs to `dev/zarf.yaml`,
-   `release/publish.yaml`, and `release/deploy/zarf-config.yaml`.
+   `locals.tf`, and the matching entries under `data.python.yaml` in each
+   publisher overlay's `variables.yaml`.
+3. Wire its image into both flavors in `release/images/zarf.yaml` and
+   the image argument/config handling in `Justfile`. Add its development image
+   constant and deployment inputs to `dev/zarf.yaml`, and its production
+   inputs to `release/zarf.yaml` and `release/deploy/zarf-config.yaml`.
 
 A catalog entry alone does not enable a project in a deployed template.
 
@@ -40,8 +44,9 @@ A catalog entry alone does not enable a project in a deployed template.
 - Choose `sandbox` or one of the offered projects. `sandbox` can clone from the
   configured Git service; a project uses its own locked dependency image.
 - Choose a Small, Standard, or Large workspace size. Enable **Customize
-  specifications** to set CPU, memory, and dotfiles independently. The
-  persistent home disk is an independent, increase-only setting.
+  specifications** to set CPU, memory, and dotfiles independently. The persistent
+  home disk slider appears above Customize and is an independent, increase-only
+  setting.
 - code-server, the web terminal, and SSH start in the selected repository, or
   `/home/coder` when none is selected.
 - Every Python workspace starts with its persistent `/home/coder/.venv` active.
@@ -55,16 +60,16 @@ A catalog entry alone does not enable a project in a deployed template.
   downloads Python or public packages at startup.
 
 `code-server-settings.json` supplies the default interpreter
-`/home/coder/.venv/bin/python`, terminal activation, offline editor defaults,
-and basic whitespace settings. The existing code-server module merges these
-keys into its persistent User settings on startup; no settings-copy script is
-needed. Repository settings can override User settings. A workspace with a
-previously selected Python interpreter may need **Python: Select Interpreter**
-once, because the extension remembers that selection separately from its
-default. New terminals also activate the environment through image-owned shell
-hooks. Zsh activates once at its first prompt, after persistent dotfiles have
-set their PATH and theme, so web terminals and SSH do not depend on the editor
-extension.
+`/home/coder/.venv/bin/python`, disables extension-managed terminal activation,
+and sets offline editor defaults and basic whitespace settings. The existing
+code-server module merges these keys into its persistent User settings on startup;
+no settings-copy script is needed. Repository settings can override User settings.
+A workspace with a previously selected Python interpreter may need **Python:
+Select Interpreter** once, because the extension remembers that selection
+separately from its default. New terminals activate the environment through
+image-owned shell hooks. Zsh activates once at its first prompt, after persistent
+dotfiles have set their PATH and theme, so web terminals and SSH do not depend on
+the editor extension.
 
 The published `git_auth_mode` selects anonymous access, a generic Kubernetes
 Secret, or Coder external auth. No option is tied to a particular Git service

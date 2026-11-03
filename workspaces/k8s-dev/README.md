@@ -10,8 +10,9 @@ digest or checksum and verifies the non-root `coder` account contract.
 
 Use `just package-dev-local` or `just package-production-local` to build and
 package this image. CI publishes `sha-<commit>` traceability tags and SemVer
-aliases. Update its production pin in `release/images-registry.yaml` after
-publishing; registry packaging passes that reference to the publisher.
+aliases. Update its production pin in the `registry` flavor of
+`release/images/zarf.yaml` after publishing; registry packaging passes that
+reference to the publisher.
 
 To upgrade the base, update its exact release tag and multi-architecture digest
 in both `FROM` instructions and the matching source-image label. To upgrade a
@@ -26,7 +27,7 @@ storage, rebuilding the set only when the payload digest changes.
 
 When changing the approved extensions, update their versions, URLs, and
 checksums in the lock file. After CI publishes the new payload, update its
-production image pin in `release/images-registry.yaml`.
+production image pin in the `registry` flavor of `release/images/zarf.yaml`.
 
 ## Cluster access
 
@@ -50,7 +51,7 @@ and any referenced credential plugin must already be available offline.
 - Use `kubectl`, `kubectl kustomize`, and `helm` from `/usr/local/bin`.
 - Choose a Small, Standard, or Large workspace. Enable **Customize
   specifications** to set CPU and memory separately. The persistent home disk
-  is an independent, increase-only setting.
+  slider appears above Customize and is an independent, increase-only setting.
 
 The published `git_auth_mode` selects anonymous access, a generic Kubernetes
 Secret, or Coder external auth. No option is tied to a particular Git service

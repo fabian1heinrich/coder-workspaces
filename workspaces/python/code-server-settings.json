@@ -1,9 +1,6 @@
 {
   "python.defaultInterpreterPath": "/home/coder/.venv/bin/python",
-  "python.venvPath": "/home/coder",
-  "python.interpreter.infoVisibility": "always",
-  "python.terminal.activateEnvironment": true,
-  "python.terminal.activateEnvInCurrentTerminal": true,
+  "python.terminal.activateEnvironment": false,
   "terminal.integrated.defaultProfile.linux": "zsh",
   "terminal.integrated.profiles.linux": {
     "zsh": { "path": "/usr/bin/zsh" }

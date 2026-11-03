@@ -3,7 +3,9 @@
 Run from this copied release directory. The host needs Bash, Just,
 direnv, Zarf 0.83 or later, kubectl, base64, and sha256sum. The platform must
 already provide the publisher namespace and its `zot-reader` registry Secret,
-and mount the module image recorded in `RELEASE-METADATA` on Coder.
+with pull access to the publisher and modules images. The publisher Job mounts
+the module image recorded in `RELEASE-METADATA` and bundles its sources into
+the templates; the control plane supplies the offline provider mirror.
 
 ## Configure
 
@@ -36,12 +38,14 @@ hidden. The prompt runs in Bash inside the recipe, so the command also works
 from Zsh. Revoke the API token in Coder immediately after the attempt, whether
 deployment succeeds or fails.
 
-For publication-only media whose images are already mirrored, use
-`just publish` instead; it prompts in the same way. `just mirror` mirrors
-images independently. The images package is mirror-only; never deploy it.
+For publication-only media whose images, including `CODER_MODULES_IMAGE`, are
+already mirrored, use `just publish` instead; it prompts in the same way.
+`just mirror` mirrors images independently. The images package is mirror-only;
+never deploy it.
 
-The recipes select the exact package names fixed during packaging and print
-the release identity before running Zarf. They explicitly set `ZARF_CONFIG` to
+The recipes select the exact package names fixed during packaging, including
+the image package's `registry` or `local` flavor suffix, and print the release
+identity before running Zarf. They explicitly set `ZARF_CONFIG` to
 this directory's `zarf-config.yaml`, overriding any inherited config path.
 Keep the generated Justfile, packages, and config from the same release together.
 
@@ -68,15 +72,18 @@ kubectl -n coder-template-publisher delete secret coder-template-publisher-auth
 ```
 
 Run one publication at a time. Each deployment replaces the previous Job, applies
-the ConfigMaps, and updates the Secret with the supplied token. It checks the new
-Job UID, release annotations, publisher image, and requested workspace/tooling
-image references before waiting for completion. Success requires both templates
-to report the expected content-hashed version active, from that same Job. A
-mismatch fails the deployment, which prints publisher status and recent logs.
-Retry an interrupted deployment with a fresh token; unchanged
-template content and variables reuse the same version. Publishing an older
-release reactivates its template versions; existing workspaces retain their
-versions until explicitly updated.
+the ConfigMaps, updates the Secret with the supplied token, and waits for the new
+Job to complete. The publisher verifies directly in Coder that both expected
+content-hashed template versions are successful and active. A failure prints
+publisher status and recent logs. Retry an interrupted deployment with a fresh
+token; unchanged template content and variables reuse the same version.
+Publishing an older release reactivates its template versions; existing
+workspaces retain their versions until explicitly updated.
 
-After successful publication, update existing workspaces to the new template
-version. Restarting a workspace alone does not select the new version.
+After successful publication, an administrator updates selected workspaces to
+the new template version in the Coder UI. Restarting a workspace alone does not
+select the new version.
+
+Retain a legacy control-plane modules mount while older template revisions still
+reference `/opt/coder-modules/...`. Remove it only after migrating workspaces and
+retiring those revisions; newly bundled revisions do not use that mount.

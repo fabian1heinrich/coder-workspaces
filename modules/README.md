@@ -5,25 +5,35 @@
 timestamp for reproducible amd64 output.
 
 The build rewrites the modules' `coder/coder` provider source to match the
-filesystem mirror in `coder.Containerfile`. Kubernetes mounts the resulting
-image read-only at `/opt/coder-modules`, so built-in provisioners need neither
-the public module registry nor registry credentials at runtime.
+filesystem mirror in `coder.Containerfile`. Zarf transports the digest-pinned
+image into the internal registry. The publisher Job mounts it read-only at
+`/opt/coder-modules` and copies each template's referenced module directories,
+including supporting scripts and files, into `modules/` in that template archive.
+Templates use literal `./modules/<name>` sources. The content revision includes
+these files, so a module source change produces a new template version.
+
+Coder stores that source snapshot with the template revision. Built-in
+provisioners use the archive and the control plane's offline provider mirror;
+they need no modules-image mount or module registry access. The publisher only
+assembles and uploads files; it does not run OpenTofu.
 
 `workspace-pod/` is a repository-owned module. The publisher copies it into
 each template archive, which resolves it through the relative
-`./workspace-pod` path. It also remains in the module image for artifact
-provenance, but provisioning does not resolve that copy. It creates a
-workspace's persistent home claim and its Deployment, so the pod security
-contract, the read-only OCI image volumes, and the persistence boundary are
-defined once for every template. It also owns the generic Secret wiring and
+`./workspace-pod` path; the module image contains only upstream modules. It
+creates a workspace's persistent home claim, agent Secret, and Deployment.
+The pod security contract, read-only OCI image volumes, and persistence boundary
+are defined once for every template. It also owns the generic Secret wiring and
 runtime credential-helper configuration for HTTP Git credentials.
-The control plane must still mount the image at `/opt/coder-modules` because
-the templates resolve the pinned upstream Coder modules from that path.
 
 Module versions, source URLs, and checksums are maintained in `modules.lock`;
 the matching OCI labels are in `Containerfile`. To upgrade a module, update
 those pins and labels, rebuild or publish it, then update every registry-backed
-Zarf consumer to the new digest. A `workspace-pod/` change requires a new
-template publication but does not by itself trigger image CI; its unused
-provenance copy changes the next time the image is built. Production keeps its
-pinned upstream module digest until that dependency is deliberately upgraded.
+Zarf consumer to the new digest and republish the templates. Existing template
+revisions retain their bundled sources. A `workspace-pod/` change requires a new
+template publication, without rebuilding the upstream modules image. Production
+keeps its pinned upstream module digest until that dependency is deliberately
+upgraded.
+
+Retained older templates with `/opt/coder-modules/...` sources still require
+their legacy control-plane mount. Migrate workspaces and retire those revisions
+before removing it. Keep image digests while retained releases reference them.

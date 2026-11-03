@@ -1,5 +1,6 @@
-# Packaging replaces this marker with the identity derived from committed HEAD.
+# Packaging fills the identity derived from committed HEAD and the image flavor.
 release := "###RELEASE_ID###"
+image_source := "###IMAGE_SOURCE###"
 export ZARF_CONFIG := justfile_directory() / "zarf-config.yaml"
 
 # Mirror this release's images, then publish its templates.
@@ -9,7 +10,7 @@ deploy: mirror publish
 mirror:
     #!/usr/bin/env bash
     set -euo pipefail
-    package="./zarf-package-coder-workspaces-images-amd64-{{ release }}.tar.zst"
+    package="./zarf-package-coder-workspaces-artifacts-amd64-{{ release }}-{{ image_source }}.tar.zst"
     test -f "$package"
     test -f "$ZARF_CONFIG"
     printf 'Mirroring release %s using %s\n' {{ quote(release) }} "$ZARF_CONFIG"
