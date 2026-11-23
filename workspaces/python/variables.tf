@@ -16,12 +16,12 @@ variable "sandbox_image" {
 
 variable "deja_doc_image" {
   type        = string
-  description = "Optional deja-doc workspace image, pinned by sha256 digest. Empty disables the project."
+  description = "Registry-relative deja-doc image as path@sha256:<digest>. Empty disables the project."
   default     = ""
 
   validation {
-    condition     = var.deja_doc_image == "" || can(regex("^[^[:space:]@]+@sha256:[0-9a-f]{64}$", var.deja_doc_image))
-    error_message = "deja_doc_image must be empty or pinned with @sha256:<64 lowercase hex characters>."
+    condition     = var.deja_doc_image == "" || can(regex("^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*@sha256:[0-9a-f]{64}$", var.deja_doc_image))
+    error_message = "deja_doc_image must be empty or a registry-relative path@sha256:<64 lowercase hex characters>."
   }
 }
 
@@ -38,12 +38,12 @@ variable "deja_doc_repository" {
 
 variable "dupe_trooper_image" {
   type        = string
-  description = "Optional dupe-trooper workspace image, pinned by sha256 digest. Empty disables the project."
+  description = "Registry-relative dupe-trooper image as path@sha256:<digest>. Empty disables the project."
   default     = ""
 
   validation {
-    condition     = var.dupe_trooper_image == "" || can(regex("^[^[:space:]@]+@sha256:[0-9a-f]{64}$", var.dupe_trooper_image))
-    error_message = "dupe_trooper_image must be empty or pinned with @sha256:<64 lowercase hex characters>."
+    condition     = var.dupe_trooper_image == "" || can(regex("^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*@sha256:[0-9a-f]{64}$", var.dupe_trooper_image))
+    error_message = "dupe_trooper_image must be empty or a registry-relative path@sha256:<64 lowercase hex characters>."
   }
 }
 

@@ -14,17 +14,12 @@ mirror:
     test -f "$package"
     test -f "$ZARF_CONFIG"
     printf 'Mirroring release %s using %s\n' {{ quote(release) }} "$ZARF_CONFIG"
-    registry="$(zarf tools yq -er '.package.deploy.set.REGISTRY' "$ZARF_CONFIG")"
     registry_password="$(
-      kubectl -n "${REGISTRY_WRITER_SECRET_NAMESPACE:?Set REGISTRY_WRITER_SECRET_NAMESPACE in .env}" \
-        get secret "${REGISTRY_WRITER_SECRET_NAME:?Set REGISTRY_WRITER_SECRET_NAME in .env}" \
-        -o "jsonpath={.data.${REGISTRY_WRITER_SECRET_KEY:?Set REGISTRY_WRITER_SECRET_KEY in .env}}" | base64 --decode
+      zarf tools kubectl -n flux-system get secret zot-writer \
+        -o 'jsonpath={.data.password}' | base64 --decode
     )"
-    SSL_CERT_FILE="${REGISTRY_CA_FILE:?Set REGISTRY_CA_FILE in .env}" \
     ZARF_INIT_REGISTRY_PUSH_PASSWORD="$registry_password" \
     zarf package mirror-resources "$package" \
-      --registry-url "$registry" \
-      --registry-push-username "${REGISTRY_PUSH_USERNAME:?Set REGISTRY_PUSH_USERNAME in .env}" \
       --images --no-img-checksum --confirm
 
 # Publish this release using its config and the manually supplied token.

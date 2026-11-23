@@ -17,4 +17,9 @@ case "${KUBECONFIG:-kubeconfig}" in
   *) export KUBECONFIG="$airgapped_root/${KUBECONFIG:-kubeconfig}" ;;
 esac
 
+case "${SSL_CERT_FILE:-}" in
+  ""|/*) ;;
+  *) export SSL_CERT_FILE="$airgapped_root/$SSL_CERT_FILE" ;;
+esac
+
 unset airgapped_root default_data_dir

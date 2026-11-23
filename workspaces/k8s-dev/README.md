@@ -11,8 +11,8 @@ digest or checksum and verifies the non-root `coder` account contract.
 Use `just package-dev-local` or `just package-production-local` to build and
 package this image. CI publishes `sha-<commit>` traceability tags and SemVer
 aliases. Update its production pin in the `registry` flavor of
-`release/images/zarf.yaml` after publishing; registry packaging passes that
-reference to the publisher.
+`release/images.zarf.yaml` after publishing. Registry packaging passes the
+image path and digest to the publisher.
 
 To upgrade the base, update its exact release tag and multi-architecture digest
 in both `FROM` instructions and the matching source-image label. To upgrade a
@@ -27,7 +27,7 @@ storage, rebuilding the set only when the payload digest changes.
 
 When changing the approved extensions, update their versions, URLs, and
 checksums in the lock file. After CI publishes the new payload, update its
-production image pin in the `registry` flavor of `release/images/zarf.yaml`.
+production image pin in the `registry` flavor of `release/images.zarf.yaml`.
 
 ## Cluster access
 

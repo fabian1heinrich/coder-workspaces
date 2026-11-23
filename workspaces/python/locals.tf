@@ -35,7 +35,7 @@ locals {
     for name, profile in local.project_profiles : name => {
       description      = local.project_catalog[name].description
       recommended_size = local.project_catalog[name].recommended_size
-      workspace_image  = profile.workspace_image
+      workspace_image  = "${local.image_registry}/${profile.workspace_image}"
       repository       = var.git_base_url == "" ? "" : profile.repository
       git_branch       = var.default_git_branch
     } if profile.workspace_image != ""
@@ -44,7 +44,7 @@ locals {
   projects = merge(
     {
       sandbox = {
-        description      = "Plain Python 3.13 environment for general development."
+        description      = "Choose your workspace, code-server, and extension images from the internal registry."
         recommended_size = "standard"
         workspace_image  = var.sandbox_image
         repository       = var.git_base_url == "" ? "" : var.sandbox_repository
@@ -54,7 +54,7 @@ locals {
     local.enabled_projects,
   )
 
-  # Projects first, so the plain environment sorts last in the picker.
+  # List fixed projects before the sandbox preset.
   project_order = concat(sort(keys(local.enabled_projects)), ["sandbox"])
 
   workspace_sizes = {
@@ -86,7 +86,6 @@ locals {
   dotfiles_url         = var.git_base_url == "" || var.default_dotfiles_repository == "" ? "" : "${var.git_base_url}/${var.default_dotfiles_repository}.git"
   deployment_name      = "coder-${data.coder_workspace.me.id}"
   home_claim_name      = "coder-${data.coder_workspace.me.id}-home"
-  workspace_image_name = local.is_sandbox ? "python-3.13" : data.coder_parameter.project.value
   workspace_image      = local.is_sandbox ? "${local.image_registry}/${data.coder_parameter.workspace_image[0].value}" : local.project.workspace_image
   code_server_image    = local.is_sandbox ? "${local.image_registry}/${data.coder_parameter.code_server_image[0].value}" : var.code_server_image
   vsix_image           = local.is_sandbox ? "${local.image_registry}/${data.coder_parameter.vsix_image[0].value}" : var.vsix_image

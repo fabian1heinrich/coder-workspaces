@@ -29,6 +29,7 @@ build = [
 ]
 dev = [
   "hypothesis==6.170.2",
+  "ipykernel==7.4.0",
   "pyfakefs==6.2.0",
   "pytest==8.4.1",
   "pytest-cov==7.1.0",

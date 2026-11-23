@@ -2,8 +2,8 @@
 
 This directory owns two Coder templates for disconnected Kubernetes:
 
-- `python-workspace` is a Python 3.13 development environment with approved
-  extensions and optional locked project environments.
+- `python-workspace` offers a sandbox with selectable images and managed
+  Python 3.13 project images with a local Jupyter kernel.
 - `k8s-dev` is a language-neutral operations environment for working with a
   Kubernetes cluster through `kubectl`, Kustomize, and Helm.
 
@@ -16,17 +16,19 @@ shared [`workspace-pod`](../modules/workspace-pod/README.md) module in the Coder
 template archive, so they persist `/home/coder`, request and limit CPU and
 memory, limit ephemeral storage, and run as UID/GID 1000 with the restricted
 pod defaults identically.
+Both templates set the **Dark 2026** theme and disable Copilot Chat in
+code-server's User settings at workspace startup.
 code-server is mounted read-only at `/opt/code-server`. Each template mounts
-its independently versioned approved VSIX set at `/opt/vsix`; the Kubernetes
+its independently versioned approved VSIX set at `/opt/vsix`. The Kubernetes
 template gets checksum-locked `kubectl` and Helm clients from its dedicated
 workspace image. Startup never contacts package managers, extension
 marketplaces, or public artifact registries.
 
 Startup is `workspace-startup` from the workspace image, not shell embedded in
-the template. It reconciles the approved extension set and, when the image
-contains a managed Python project, materializes its locked environment before
-the Coder agent starts. The shared Pod module passes the mounted VSIX image's
-digest as `CODER_VSIX_IMAGE_DIGEST`. A changed digest rebuilds the installed set
+the template. It reconciles the approved extension set and syncs managed
+projects' locked dependencies before the Coder agent starts. The shared Pod
+module passes the VSIX image digest as `CODER_VSIX_IMAGE_DIGEST`.
+A changed digest rebuilds the installed set
 from `/opt/vsix`; an empty payload clears it, while a missing mount fails startup.
 An unchanged digest leaves the installed directory untouched, including user
 changes. This manages the supplied baseline rather than enforcing installed
@@ -107,7 +109,6 @@ Image provenance and upgrade steps live in each workspace's Containerfiles,
 locks, and README.
 
 Published workspace images have mutable SemVer aliases and `sha-<commit>`
-traceability tags. Consumers retain the readable version in a
-`:<version>@sha256:<digest>` reference; the digest, not the tag, is the
-immutable identity. Update every consumer when a digest changes. Retain old
-digests while any template revision, release, package, or workspace uses them.
+traceability tags. The release manifest records the build tag with its digest.
+Workspace Pods pull `<registry>/<path>@sha256:<digest>`. Retain old digests
+while any template revision, release, package, or workspace uses them.

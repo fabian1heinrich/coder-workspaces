@@ -3,7 +3,7 @@
 `zarf.yaml` packages the complete local platform and locally built OCI
 images. `publisher/` configures the shared template publisher for development.
 The package imports the `local` image components from
-`release/images/zarf.yaml` and the publication lifecycle
+`release/images.zarf.yaml` and the publication lifecycle
 from `template-publisher/zarf.yaml`; the server image, bootstrap, and
 Git repositories stay in this package.
 `just package-dev-local` selects `--flavor local`. The imported image package's

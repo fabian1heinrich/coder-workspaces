@@ -26,9 +26,7 @@ module "workspace" {
   ephemeral_storage_limit   = local.ephemeral_storage_limit
   tmp_size_limit            = local.tmp_size_limit
 
-  # Unlike k8s-dev, the root filesystem stays writable: project images keep
-  # their offline uv cache at /opt/uv-cache, and uv writes there while
-  # materializing an environment.
+  # Managed project images sync the venv from their writable /opt/uv-cache.
   read_only_root_filesystem = false
 
   platform_ca_config_map_name = var.platform_ca_config_map_name
@@ -36,7 +34,7 @@ module "workspace" {
   git_base_url                = var.git_base_url
   git_credentials_secret_name = var.git_credentials_secret_name
 
-  startup_commands  = ["workspace-startup /home/coder/.venv"]
+  startup_commands  = [local.is_sandbox ? "workspace-startup \"$${VIRTUAL_ENV:-}\"" : "workspace-startup /home/coder/.venv"]
   agent_init_script = coder_agent.main.init_script
   agent_token       = coder_agent.main.token
 }

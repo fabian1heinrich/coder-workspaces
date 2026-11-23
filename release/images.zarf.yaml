@@ -8,7 +8,7 @@ metadata:
 
 # Select registry or local with --flavor. Development imports the local
 # components; package metadata, including RELEASE_ID, is not inherited.
-# Runtime/project digests verified against Actions run 40536090561 (6732c3f).
+# Registry pins record the CI build commit and the published digest.
 # Imports resolve archive paths before package templates. Keep the leading /
 # literal so Zarf does not rebase these paths against this directory.
 # Just supplies the absolute BUILD_DIR with its leading / removed.

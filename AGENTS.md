@@ -65,17 +65,23 @@ Keep these layers separate and independently versioned:
 - Distribution: `dev/zarf.yaml` deploys the complete local platform
   from locally built OCI archives, with its publisher overlay in `dev/publisher/`.
   Development imports the `local` flavor of the image components from
-  `release/images/zarf.yaml`. Keep its `registry` and `local` flavors grouped
+  `release/images.zarf.yaml`. Keep its `registry` and `local` flavors grouped
   into runtimes, modules, tooling, projects, and publisher. Production packaging
   selects published digest-pinned images or local OCI archives with `--flavor`.
   Keep those three packaging entry points in the root `Justfile`.
-- Production: both flavors of `release/images/zarf.yaml` are mirror-only;
+  `copy` builds only the publication package from published pins; `copy-all`
+  and `copy-all-local` build both production packages. Keep local bundles
+  separate by release identity, package selection, and image source.
+- Production: both flavors of `release/images.zarf.yaml` are mirror-only;
   `release/zarf.yaml` is deployed
   with `zarf package deploy --connected` so independently mirrored image
   references are not imported or rewritten, and carries the publisher script,
   its Job and identity, and the template payload. Its overlay is in
-  `release/publisher/`; `release/deploy/` supplies the files copied onto release
-  media. Do not reintroduce Flux
+  `release/publisher/`. Keep the release inputs directly under `release/`:
+  `Justfile`, `README.md`, and `zarf-config.yaml` are copied onto release media;
+  `envrc` and `env.example` become `.envrc` and `.env.example` only in the bundle.
+  The release README owns operator instructions; maintainer layout, build, and
+  transfer documentation belongs in the root README. Do not reintroduce Flux
   objects, a Flux OCI source, or `${}` substitution. Keep the fixed namespace,
   pull Secret, Git auth, and branch contract in the templates and manifests;
   expose only deployment-specific values as Zarf variables. The publishing
@@ -118,7 +124,7 @@ Keep these layers separate and independently versioned:
 - Keep the root `Justfile` to compact build, packaging, release, deployment,
   and kind-cluster helpers. Prefer a short Just recipe over a long README shell
   block, but do not hide operations in wrapper scripts. Public recipes take no
-  positional arguments except the copy recipes' optional destination; otherwise
+  positional arguments except the copy recipes' required destination; otherwise
   use distinct names and environment variables.
   Do not add metadata extraction, lockfile maintenance, one-off helpers, local
   validation, lint, test, render, smoke-test, or preflight recipes.

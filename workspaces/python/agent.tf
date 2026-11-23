@@ -47,7 +47,7 @@ resource "coder_metadata" "workspace" {
 
   item {
     key   = "Workspace image"
-    value = local.workspace_image_name
+    value = local.workspace_image
   }
 
   item {
@@ -126,9 +126,7 @@ module "code_server" {
   offline        = true
   install_prefix = "/opt/code-server"
   extensions_dir = "/home/coder/.local/share/code-server/extensions"
-  settings = merge(jsondecode(file("${path.module}/code-server-settings.json")), {
-    "terminal.integrated.cwd" = local.workspace_folder
-  })
+  settings       = jsondecode(file("${path.module}/code-server-settings.json"))
   additional_args = join(" ", [
     "--disable-telemetry",
     "--disable-update-check",

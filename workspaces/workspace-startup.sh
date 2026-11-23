@@ -14,8 +14,7 @@ code_server_prefix="${CODER_CODE_SERVER_PREFIX:-/opt/code-server}"
 extensions_dir="${CODER_EXTENSIONS_DIR:-${HOME}/.local/share/code-server/extensions}"
 payload_marker=".coder-vsix-payload"
 python_config_dir="${CODER_PYTHON_CONFIG_DIR:-/opt/project-config}"
-# Python templates pass the required environment path explicitly. A missing
-# image environment variable must not silently skip Python initialization.
+# Managed projects pass a required venv path. Sandbox images can omit it.
 python_environment="${1:-}"
 
 sync_extensions() {
@@ -61,7 +60,6 @@ sync_extensions() {
 }
 
 sync_python_environment() {
-  # The Kubernetes operations template calls this without a Python path.
   [ -n "${python_environment}" ] || return 0
 
   if [ -r "${python_config_dir}/pyproject.toml" ] &&

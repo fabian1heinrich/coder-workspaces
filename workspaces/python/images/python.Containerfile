@@ -103,7 +103,7 @@ FROM runtime AS project
 ARG PROJECT
 ARG IMAGE_VERSION=0.1.0
 
-COPY --from=project-dependencies --chown=1000:1000 /opt/project-config /opt/project-config
+COPY --from=project-dependencies --chown=0:0 /opt/project-config /opt/project-config
 COPY --from=project-dependencies --chown=1000:1000 /opt/uv-cache /opt/uv-cache
 
 # The managed config stays immutable in the image while its environment lives

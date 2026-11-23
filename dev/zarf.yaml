@@ -57,23 +57,23 @@ constants:
   - name: CODER_IMAGE_REPOSITORY
     value: "registry.invalid/fabian1heinrich/coder-workspaces/coder@sha256"
   - name: CODER_MODULES_IMAGE
-    value: "###ZARF_PKG_TMPL_CODER_MODULES_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_CODER_MODULES_IMAGE###"
   - name: PUBLISHER_IMAGE
-    value: "###ZARF_PKG_TMPL_PUBLISHER_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_PUBLISHER_IMAGE###"
   - name: CODE_SERVER_IMAGE
-    value: "###ZARF_PKG_TMPL_CODE_SERVER_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_CODE_SERVER_IMAGE###"
   - name: PYTHON_WORKSPACE_IMAGE
-    value: "###ZARF_PKG_TMPL_PYTHON_WORKSPACE_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_PYTHON_WORKSPACE_IMAGE###"
   - name: K8S_WORKSPACE_IMAGE
-    value: "###ZARF_PKG_TMPL_K8S_WORKSPACE_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_K8S_WORKSPACE_IMAGE###"
   - name: K8S_VSIX_IMAGE
-    value: "###ZARF_PKG_TMPL_K8S_VSIX_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_K8S_VSIX_IMAGE###"
   - name: DEJA_DOC_IMAGE
     value: "###ZARF_PKG_TMPL_DEJA_DOC_IMAGE###"
   - name: DUPE_TROOPER_IMAGE
     value: "###ZARF_PKG_TMPL_DUPE_TROOPER_IMAGE###"
   - name: PYTHON_VSIX_IMAGE
-    value: "###ZARF_PKG_TMPL_PYTHON_VSIX_IMAGE###"
+    value: "registry.invalid/###ZARF_PKG_TMPL_PYTHON_VSIX_IMAGE###"
 
 components:
   - name: coder-images
@@ -87,7 +87,7 @@ components:
   - name: coder-modules
     required: true
     import:
-      path: ../release/images/zarf.yaml
+      path: ../release/images.zarf.yaml
 
   - name: cnpg
     description: Deploy CloudNativePG and the Coder PostgreSQL database
@@ -189,22 +189,22 @@ components:
   - name: workspace-runtime
     required: true
     import:
-      path: ../release/images/zarf.yaml
+      path: ../release/images.zarf.yaml
 
   - name: workspace-tooling
     required: true
     import:
-      path: ../release/images/zarf.yaml
+      path: ../release/images.zarf.yaml
 
   - name: project-images
     required: true
     import:
-      path: ../release/images/zarf.yaml
+      path: ../release/images.zarf.yaml
 
   - name: publisher-runtime
     required: true
     import:
-      path: ../release/images/zarf.yaml
+      path: ../release/images.zarf.yaml
 
   - name: workspace-repositories
     description: Mirror development project and dotfiles repositories

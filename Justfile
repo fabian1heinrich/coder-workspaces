@@ -1,183 +1,157 @@
-os := `uname -s`
 cluster := env("KIND_CLUSTER", "dev")
-build_dir := env("BUILD_DIR", justfile_directory() / ".cache/build")
+kind_runner := if os() == "linux" { "systemd-run --scope --user -p Delegate=yes" } else { "" }
+export BUILD_DIR := env("BUILD_DIR", justfile_directory() / ".cache/build")
 
-# Package production from the published, digest-pinned images.
-package-production-registry:
-    just _package-production registry
+# Package production from published, digest-pinned images.
+package-production-registry: (_production "all" "registry")
 
 # Build local images and package them for production.
-package-production-local:
-    just _package-production local
+package-production-local: (_production "all" "local")
 
-# Rebuild production packages from registry images and copy publication files.
-copy destination=env("RELEASE_DESTINATION", ""):
-    just _copy-production publish registry {{ quote(destination) }}
+# Build the publication package and copy it to an existing transport directory.
+copy destination: (_production "publish" "registry" destination)
 
-# Rebuild from registry images and copy both production packages and deployment files.
-copy-all destination=env("RELEASE_DESTINATION", ""):
-    just _copy-production all registry {{ quote(destination) }}
+# Build and copy both production packages using published pins.
+copy-all destination: (_production "all" "registry" destination)
 
-# Rebuild local images and copy both production packages and deployment files.
-copy-all-local destination=env("RELEASE_DESTINATION", ""):
-    just _copy-production all local {{ quote(destination) }}
-
-[private]
-_copy-production mode source requested_destination:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    umask 0022
-    requested_destination={{ quote(requested_destination) }}
-    : "${requested_destination:?Pass an existing writable destination or set RELEASE_DESTINATION}"
-    destination="$(cd -- "$requested_destination" && pwd -P)"
-    test -w "$destination" && test -x "$destination" || {
-      echo "Transport directory must be writable and searchable: $destination" >&2
-      exit 1
-    }
-    revision="$(git rev-parse HEAD)"
-    date="$(git show -s --format=%cs HEAD)"
-    release="${date//-/.}-g${revision:0:12}"
-    bundle={{ quote(build_dir) }}/releases/"$release-{{ source }}"
-    target="$destination/coder-workspaces/$release-{{ mode }}-{{ source }}"
-    mkdir -p "$target"
-    # Repair directories created by an earlier run with a restrictive umask.
-    chmod 0755 "$destination/coder-workspaces" "$target"
-    test -w "$target" || { echo "Release directory must be writable: $target" >&2; exit 1; }
-    staging="$(mktemp -d "$destination/coder-workspaces/.copy.XXXXXX")"
-    trap 'rm -rf -- "$staging"' EXIT
-    just "package-production-{{ source }}"
-    cp "$bundle"/{Justfile,README.md,.envrc,.env.example,zarf-config.yaml,RELEASE-METADATA} \
-      "$bundle/zarf-package-coder-workspaces-publish-amd64-${release}.tar.zst" "$staging/"
-    if test {{ quote(mode) }} = all; then
-      cp "$bundle/zarf-package-coder-workspaces-artifacts-amd64-${release}-{{ source }}.tar.zst" "$staging/"
-    fi
-    (cd "$staging" && find . -type f ! -name SHA256SUMS -exec sha256sum {} + | sort -k2 > SHA256SUMS)
-    find "$staging" -type f -exec chmod 0644 {} +
-    # Replace shipped files without changing permissions on operator-owned files.
-    shopt -s dotglob
-    mv -f -- "$staging/"* "$target/"
-    sync -f "$target"
-    printf 'Copied release: %s\n' "$target"
+# Build and copy both production packages using local images.
+copy-all-local destination: (_production "all" "local" destination)
 
 # Build and package the complete local development platform.
-package-dev-local:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    just _build-images dev
-    build_path="$(cd -- {{ quote(build_dir) }} && pwd -P)"
-    digest() { skopeo inspect "oci-archive:$build_path/$1.oci.tar" | jq -er .Digest; }
-    coder_digest="$(digest coder)"
-    args=(--set "BUILD_DIR_FROM_ROOT=${build_path#/}" --set "CODER_IMAGE_DIGEST=${coder_digest#sha256:}")
-    for pair in CODER_MODULES:coder-modules PUBLISHER:publisher CODE_SERVER:code-server \
-      PYTHON_WORKSPACE:python-workspace PYTHON_VSIX:python-vsix K8S_WORKSPACE:k8s-workspace \
-      K8S_VSIX:k8s-vsix DEJA_DOC:deja-doc DUPE_TROOPER:dupe-trooper; do
-      name="${pair#*:}"
-      args+=(--set "${pair%:*}_IMAGE=registry.invalid/fabian1heinrich/coder-workspaces/$name@$(digest "$name")")
-    done
-    zarf package create dev/zarf.yaml --flavor local "${args[@]}" --confirm --output {{ quote(build_dir) }}
+package-dev-local: (_package "dev" "local" BUILD_DIR)
 
-[private]
-_build-images mode:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    just _build-image modules/Containerfile coder-modules
-    just _build-image publisher.Containerfile publisher
-    just _build-image workspaces/python/images/code-server.Containerfile code-server
-    just _build-image workspaces/python/extensions/python-extensions.Containerfile python-vsix
-    just _build-image workspaces/python/images/python.Containerfile python-workspace runtime
-    just _build-image workspaces/k8s-dev/image/Containerfile k8s-workspace
-    just _build-image workspaces/k8s-dev/extensions/k8s-extensions.Containerfile k8s-vsix
-    projects="$(jq -r '.[].name' workspaces/python/projects.json)"
-    while IFS= read -r project; do
-      just _build-image workspaces/python/images/python.Containerfile "$project" project "$project"
-    done <<< "$projects"
-    if test {{ quote(mode) }} = dev; then
-      just _build-image coder.Containerfile coder
-    fi
-
-[private]
-_build-image containerfile name target="" project="":
+[positional-arguments]
+_production $mode $source *destination:
     #!/usr/bin/env bash
     set -euo pipefail
     umask 0022
-    mkdir -p {{ quote(build_dir) }}
-    image="registry.invalid/fabian1heinrich/coder-workspaces/{{ name }}:local"
-    args=(--layers --platform linux/amd64 --timestamp 315532800)
-    test -z {{ quote(target) }} || args+=(--target {{ quote(target) }})
-    test -z {{ quote(project) }} || args+=(--build-arg PROJECT={{ quote(project) }})
-    podman build "${args[@]}" --file {{ quote(containerfile) }} --tag "$image" .
-    archive={{ quote(build_dir / name) }}.oci.tar
-    trap 'rm -f -- "${archive}.tmp"' EXIT
-    podman save --format oci-archive --output "${archive}.tmp" "$image"
-    chmod 0644 "${archive}.tmp"
-    mv -- "${archive}.tmp" "$archive"
-
-[private]
-_package-production source:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    umask 0022
-    test -z "$(git status --porcelain)" || {
+    changes="$(git status --porcelain)"
+    if [[ -n "$changes" ]]; then
       echo "Production releases must be built from a clean worktree." >&2
       exit 1
-    }
-    revision="$(git rev-parse HEAD)"
-    date="$(git show -s --format=%cs HEAD)"
-    release="${date//-/.}-g${revision:0:12}"
-    build_path={{ quote(build_dir) }}
-    target="$build_path/releases/$release-{{ source }}"
-    mkdir -p "$(dirname "$target")"
-    bundle="$(mktemp -d "$build_path/releases/.${release}.{{ source }}.XXXXXX")"
-    trap 'rm -rf -- "$bundle"' EXIT
-    cp release/deploy/{Justfile,README.md,.envrc,.env.example,zarf-config.yaml} "$bundle/"
-    sed -i -e "s/###RELEASE_ID###/$release/g" -e "s/###IMAGE_SOURCE###/{{ source }}/g" "$bundle/Justfile"
-    printf 'release_id=%s\ngit_revision=%s\nimage_source=%s\n' "$release" "$revision" {{ quote(source) }} > "$bundle/RELEASE-METADATA"
-    registry_args=(--registry-override registry.invalid=ghcr.io)
-    args=(--set "RELEASE_ID=$release")
-    if test {{ quote(source) }} = local; then
-      just _build-images production
-      registry_args=()
-      archive_dir="$(cd -- "$build_path" && pwd -P)"
-      args+=(--set "BUILD_DIR_FROM_ROOT=${archive_dir#/}")
     fi
-    # The registry flavor owns the published pins. The publication package and
-    # deployment config receive those same pins, or the local digests.
-    references="$(zarf tools yq -r '.components[] | select(.only.flavor == "registry") | .images[]' release/images/zarf.yaml)"
-    while IFS= read -r reference; do
-      reference="${reference#registry.invalid/}"
-      name="${reference##*/}"
-      name="${name%%@*}"
-      name="${name%%:*}"
-      key="$(printf '%s_IMAGE' "$name" | tr '[:lower:]-' '[:upper:]_')"
-      if test {{ quote(source) }} = local; then
-        digest="$(skopeo inspect "oci-archive:$build_path/$name.oci.tar" | jq -er .Digest)"
-        reference="fabian1heinrich/coder-workspaces/$name@$digest"
-      fi
-      args+=(--set "$key=$reference")
-      printf '%s=%s\n' "$key" "$reference" >> "$bundle/RELEASE-METADATA"
-      if test "$name" = deja-doc || test "$name" = dupe-trooper; then
-        IMAGE="$reference" KEY="$key" zarf tools yq -i \
-          '.package.deploy.set[strenv(KEY)] = (.package.deploy.set.REGISTRY + "/" + strenv(IMAGE))' \
-          "$bundle/zarf-config.yaml"
-      fi
-    done <<< "$references"
-    zarf package create release/images/zarf.yaml --flavor {{ quote(source) }} --architecture amd64 \
-      "${registry_args[@]}" --output "$bundle" "${args[@]}" --confirm
-    zarf package create release/zarf.yaml --architecture amd64 --output "$bundle" "${args[@]}" --confirm
-    (cd "$bundle" && find . -type f ! -name SHA256SUMS -exec sha256sum {} + | sort -k2 > SHA256SUMS)
-    find "$bundle" -type d -exec chmod 0755 {} +
-    find "$bundle" -type f -exec chmod 0644 {} +
+    revision="$(git rev-parse HEAD)"
+    release="$(git show -s --format=%cd --date=format:%Y.%m.%d "$revision")-g${revision:0:12}"
+    bundle_name="$release-$mode-$source"
+    releases="$BUILD_DIR/releases"
+    mkdir -p -- "$releases"
+    bundle="$(mktemp -d "$releases/.$bundle_name.XXXXXX")"
+    staging=""
+    trap 'rm -rf -- "$bundle" ${staging:+"$staging"}' EXIT
+    if (( $# > 2 )); then
+      media_root="$(realpath -e -- "$3")/coder-workspaces"
+      media_dir="$media_root/$bundle_name"
+      install -d -m 0755 -- "$media_root" "$media_dir"
+      staging="$(mktemp -d "$media_root/.copy.XXXXXX")"
+    fi
+
+    cp release/{Justfile,README.md,zarf-config.yaml} "$bundle/"
+    cp release/envrc "$bundle/.envrc"
+    cp release/env.example "$bundle/.env.example"
+    sed -i -e "s/###RELEASE_ID###/$release/g" -e "s/###IMAGE_SOURCE###/$source/g" "$bundle/Justfile"
+    printf 'release_id=%s\ngit_revision=%s\nimage_source=%s\n' "$release" "$revision" "$source" > "$bundle/RELEASE-METADATA"
+    just _package "$mode" "$source" "$bundle" "$release"
+
+    # The fresh bundle contains only shipped files, including the two dotfiles.
+    shopt -s dotglob
+    (cd -- "$bundle" && sha256sum ./* > SHA256SUMS)
+    chmod 0755 "$bundle"
+    chmod 0644 "$bundle"/*
+    if [[ -n "$staging" ]]; then
+      cp --preserve=mode -- "$bundle"/* "$staging/"
+    fi
+    target="$releases/$bundle_name"
     rm -rf -- "$target"
-    mv -- "$bundle" "$target"
+    mv -T -- "$bundle" "$target"
     printf 'Release: %s\n' "$target"
+    if [[ -n "$staging" ]]; then
+      mv -f -- "$staging"/* "$media_dir/"
+      sync -f "$media_dir"
+      printf 'Copied release: %s\n' "$media_dir"
+    fi
+
+_package $mode $source $output $release="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    args=(--architecture amd64 --confirm --output "$output")
+    mirror_args=(--flavor "$source")
+    if [[ "$source" == local ]]; then
+      just _build-images "$mode"
+      archive_dir="$(realpath -e -- "$BUILD_DIR")"
+      args+=(--set "BUILD_DIR_FROM_ROOT=${archive_dir#/}")
+    else
+      mirror_args+=(--registry-override registry.invalid=ghcr.io)
+    fi
+    archive_digest() { skopeo inspect "oci-archive:$archive_dir/$1.oci.tar" | jq -er .Digest; }
+
+    images="$(FLAVOR="$source" zarf tools yq -r '
+      .components[] | select(.only.flavor == strenv(FLAVOR)) | .name as $component |
+      (.images // [.imageArchives[].images[]]) | .[] | [$component, .] | @tsv
+    ' release/images.zarf.yaml)"
+    while read -r component image; do
+      path="${image#registry.invalid/}"
+      path="${path%%[@:]*}"
+      name="${path##*/}"
+      key="$(printf '%s_IMAGE' "$name" | tr '[:lower:]-' '[:upper:]_')"
+      if [[ "$source" == local ]]; then
+        digest="$(archive_digest "$name")"
+      else
+        digest="${image##*@}"
+      fi
+      pin="$key=$path@$digest"
+      args+=(--set "$pin")
+      [[ "$mode" != dev ]] || continue
+      printf '%s\n' "$pin" >> "$output/RELEASE-METADATA"
+      if [[ "$component" == project-images ]]; then
+        KEY="$key" IMAGE="$path@$digest" zarf tools yq -i '.package.deploy.set[strenv(KEY)] = strenv(IMAGE)' "$output/zarf-config.yaml"
+      fi
+    done <<< "$images"
+
+    if [[ "$mode" == dev ]]; then
+      digest="$(archive_digest coder)"
+      zarf package create dev/zarf.yaml --flavor local --set "CODER_IMAGE_DIGEST=${digest#sha256:}" "${args[@]}"
+      exit
+    fi
+    args+=(--set "RELEASE_ID=$release")
+    if [[ "$mode" == all ]]; then
+      zarf package create release/images.zarf.yaml "${mirror_args[@]}" "${args[@]}"
+    fi
+    zarf package create release/zarf.yaml "${args[@]}"
+
+_build-images $mode:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    umask 0022
+    mkdir -p -- "$BUILD_DIR"
+    build() (
+      name="$1" file="$2"
+      shift 2
+      image="registry.invalid/fabian1heinrich/coder-workspaces/$name:local"
+      podman build --layers --platform linux/amd64 --timestamp 315532800 --file "$file" --tag "$image" "$@" .
+      archive="$BUILD_DIR/$name.oci.tar"
+      tmp="$(mktemp "$archive.XXXXXX")"
+      trap 'rm -f -- "$tmp"' EXIT
+      podman save --format oci-archive --output "$tmp" "$image"
+      chmod 0644 "$tmp"
+      mv -- "$tmp" "$archive"
+    )
+
+    python=workspaces/python/images/python.Containerfile
+    build coder-modules modules/Containerfile
+    build publisher publisher.Containerfile
+    build code-server workspaces/python/images/code-server.Containerfile
+    build python-vsix workspaces/python/extensions/python-extensions.Containerfile
+    build python-workspace "$python" --target runtime
+    build k8s-workspace workspaces/k8s-dev/image/Containerfile
+    build k8s-vsix workspaces/k8s-dev/extensions/k8s-extensions.Containerfile
+    jq -r '.[].name' workspaces/python/projects.json | while IFS= read -r project; do
+      build "$project" "$python" --target project --build-arg "PROJECT=$project"
+    done
+    if [[ "$mode" == dev ]]; then build coder coder.Containerfile; fi
 
 # Create the local kind cluster.
 create-kind-cluster:
-    case "{{ os }}" in \
-      Darwin) KIND_EXPERIMENTAL_PROVIDER=podman kind create cluster --name {{ quote(cluster) }} --config {{ quote(justfile_directory() / "dev/kind.yaml") }} ;; \
-      Linux) systemd-run --scope --user -p "Delegate=yes" env KIND_EXPERIMENTAL_PROVIDER=podman kind create cluster --name {{ quote(cluster) }} --config {{ quote(justfile_directory() / "dev/kind.yaml") }} ;; \
-      *) echo "Unsupported OS: {{ os }}" >&2; exit 1 ;; \
-    esac
+    {{ kind_runner }} env KIND_EXPERIMENTAL_PROVIDER=podman kind create cluster --name {{ quote(cluster) }} --config dev/kind.yaml
 
 # Delete the local kind cluster.
 delete-kind-cluster:

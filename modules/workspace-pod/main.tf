@@ -10,6 +10,10 @@
 locals {
   agent_secret_name = "${var.deployment_name}-agent"
 
+  # A saved sandbox selection can include a tag before the digest. Strip it
+  # from the Pod's pull reference while preserving registry ports.
+  image_tag_before_digest = "/:[^/@:]+@/"
+
   # Platform payloads are mounted read-only; only /home/coder and /tmp are
   # writable, which is what keeps user state separable from platform state.
   base_volume_mounts = [
@@ -51,14 +55,14 @@ locals {
     {
       name = "code-server"
       image = {
-        reference  = var.code_server_image
+        reference  = replace(var.code_server_image, local.image_tag_before_digest, "@")
         pullPolicy = "IfNotPresent"
       }
     },
     {
       name = "vsix"
       image = {
-        reference  = var.vsix_image
+        reference  = replace(var.vsix_image, local.image_tag_before_digest, "@")
         pullPolicy = "IfNotPresent"
       }
     },
@@ -270,7 +274,7 @@ resource "kubernetes_manifest" "workspace" {
           containers = [
             {
               name            = "dev"
-              image           = var.workspace_image
+              image           = replace(var.workspace_image, local.image_tag_before_digest, "@")
               imagePullPolicy = "IfNotPresent"
               command         = ["sh", "-c", local.command_script]
               env             = concat(local.base_environment, var.environment)

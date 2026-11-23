@@ -1,3 +1,4 @@
+# Publication only; mirror images.zarf.yaml's package before deploying this one.
 kind: ZarfPackageConfig
 
 metadata:
@@ -16,7 +17,7 @@ variables:
     pattern: "^[a-zA-Z0-9.-]+(:[0-9]+)?$"
     prompt: true
   - name: DEJA_DOC_IMAGE
-    description: Digest-pinned deja-doc workspace image; empty disables the project.
+    description: Registry-relative deja-doc image path@sha256:<digest>. Empty disables the project.
     default: ""
     prompt: false
   - name: DEJA_DOC_REPOSITORY
@@ -24,7 +25,7 @@ variables:
     default: ""
     prompt: false
   - name: DUPE_TROOPER_IMAGE
-    description: Digest-pinned dupe-trooper workspace image; empty disables the project.
+    description: Registry-relative dupe-trooper image path@sha256:<digest>. Empty disables the project.
     default: ""
     prompt: false
   - name: DUPE_TROOPER_REPOSITORY
