@@ -21,9 +21,10 @@ client, update its version, source URL, checksum, and OCI label together.
 ## Extensions
 
 `extensions/k8s-extensions.Containerfile` packages Kubernetes Tools 1.4.1 and
-Red Hat YAML 2.0.0 from `extensions/k8s-extensions.lock`. The `k8s-vsix` image
-is mounted at `/opt/vsix`, and `workspace-startup` installs it into persistent
-storage, rebuilding the set only when the payload digest changes.
+Red Hat YAML 2.0.0 from `extensions/k8s-extensions.lock` and installs them with
+the pinned code-server at build time. The `k8s-vsix` image is mounted at
+`/opt/vsix`, and the code-server payload's `sync-extensions` copies the
+installed set into persistent storage only when the payload digest changes.
 
 When changing the approved extensions, update their versions, URLs, and
 checksums in the lock file. After CI publishes the new payload, update its

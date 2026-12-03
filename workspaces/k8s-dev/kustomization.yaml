@@ -15,6 +15,5 @@ configMapGenerator:
       - deployment.tf
       - locals.tf
       - parameters.tf
-      - storage.tf
       - variables.tf
       - versions.tf

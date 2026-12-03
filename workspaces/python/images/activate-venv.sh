@@ -1,5 +1,5 @@
 # Image-owned shell default; persistent dotfiles cannot hide this file.
-# The environment is created by workspace-startup before the agent starts.
+# The environment is created by sync-python-environment before the agent starts.
 if [ -r /home/coder/.venv/bin/activate ]; then
     if [ -n "${ZSH_VERSION:-}" ]; then
         # The global zshrc runs before the user's zshrc. Activate at the first

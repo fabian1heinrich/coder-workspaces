@@ -1,9 +1,5 @@
 {
   "terminal.integrated.cwd": "${workspaceFolder}",
-  "terminal.integrated.defaultProfile.linux": "zsh",
-  "terminal.integrated.profiles.linux": {
-    "zsh": { "path": "/usr/bin/zsh" }
-  },
   "yaml.schemaStore.enable": false,
   "json.schemaDownload.enable": false,
   "extensions.autoCheckUpdates": false,

@@ -36,7 +36,7 @@ components:
           - registry.invalid/fabian1heinrich/coder-workspaces/k8s-workspace:local
 
   # Advance this image only when modules.lock or modules/Containerfile changes;
-  # workspace-pod is bundled from this checkout. The publisher mounts this
+  # kubernetes-workspace is bundled from this checkout. The publisher mounts this
   # digest and bundles referenced upstream sources into each template archive.
   - name: coder-modules
     description: Pinned upstream OpenTofu module payload

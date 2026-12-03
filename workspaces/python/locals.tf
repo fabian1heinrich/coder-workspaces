@@ -84,8 +84,6 @@ locals {
   workspace_folder     = local.repository_name == "" ? "/home/coder" : "/home/coder/${local.repository_name}"
   git_branch           = local.repository == "" ? "" : try(data.coder_parameter.git_branch[0].value, "")
   dotfiles_url         = var.git_base_url == "" || var.default_dotfiles_repository == "" ? "" : "${var.git_base_url}/${var.default_dotfiles_repository}.git"
-  deployment_name      = "coder-${data.coder_workspace.me.id}"
-  home_claim_name      = "coder-${data.coder_workspace.me.id}-home"
   workspace_image      = local.is_sandbox ? "${local.image_registry}/${data.coder_parameter.workspace_image[0].value}" : local.project.workspace_image
   code_server_image    = local.is_sandbox ? "${local.image_registry}/${data.coder_parameter.code_server_image[0].value}" : var.code_server_image
   vsix_image           = local.is_sandbox ? "${local.image_registry}/${data.coder_parameter.vsix_image[0].value}" : var.vsix_image
@@ -94,29 +92,4 @@ locals {
   memory_limit         = "${data.coder_parameter.customize_specs.value ? data.coder_parameter.memory[0].value : local.workspace_size.memory}Gi"
   home_storage_size    = "${data.coder_parameter.home_disk_size.value}Gi"
   enable_dotfiles      = try(data.coder_parameter.enable_dotfiles[0].value, local.default_enable_dotfiles)
-
-  # CPU and memory requests intentionally match their limits so a selected
-  # workspace size receives the capacity that Kubernetes schedules for it.
-  ephemeral_storage_request = "2Gi"
-  ephemeral_storage_limit   = "10Gi"
-  tmp_size_limit            = "4Gi"
-
-  labels = {
-    "app.kubernetes.io/name"     = "coder-workspace"
-    "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
-    "app.kubernetes.io/part-of"  = "coder"
-    "com.coder.resource"         = "true"
-    "com.coder.workspace.id"     = data.coder_workspace.me.id
-    "com.coder.workspace.name"   = data.coder_workspace.me.name
-    "com.coder.user.id"          = data.coder_workspace_owner.me.id
-    "com.coder.user.username"    = data.coder_workspace_owner.me.name
-  }
-
-  # A Deployment selector is immutable. It carries only the stable workspace
-  # identity so that a workspace rename or a username change cannot invalidate
-  # an existing Deployment.
-  selector_labels = {
-    "app.kubernetes.io/name" = "coder-workspace"
-    "com.coder.workspace.id" = data.coder_workspace.me.id
-  }
 }

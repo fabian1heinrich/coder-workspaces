@@ -12,7 +12,7 @@ file passed to the CLI. Staging copies ConfigMap keys, including
 `.terraform.lock.hcl`, without Kubernetes' `..data` or timestamp directories.
 It then copies each referenced `./modules/<name>` directory from the read-only
 modules image at `/opt/coder-modules`, including its supporting files. The
-repository-owned module remains bundled separately at `./workspace-pod`.
+repository-owned module remains bundled separately at `./kubernetes-workspace`.
 Module contents participate in the same hash as the template's own files.
 Re-running the Job with unchanged input finds that version already active and
 publishes nothing; a changed file or image digest produces a new version.

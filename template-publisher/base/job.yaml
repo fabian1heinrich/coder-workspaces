@@ -68,8 +68,8 @@ spec:
             - name: k8s-dev-template-source
               mountPath: /source/k8s-dev-template
               readOnly: true
-            - name: workspace-pod-source
-              mountPath: /source/workspace-pod
+            - name: kubernetes-workspace-source
+              mountPath: /source/kubernetes-workspace
               readOnly: true
             - name: coder-modules
               mountPath: /opt/coder-modules
@@ -95,9 +95,9 @@ spec:
           configMap:
             name: coder-template-k8s-dev
             defaultMode: 0444
-        - name: workspace-pod-source
+        - name: kubernetes-workspace-source
           configMap:
-            name: coder-template-workspace-pod
+            name: coder-template-kubernetes-workspace
             defaultMode: 0444
         - name: coder-modules
           image:

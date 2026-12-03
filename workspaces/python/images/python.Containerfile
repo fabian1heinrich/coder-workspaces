@@ -66,11 +66,12 @@ RUN set -eux; \
     && ! getent passwd vscode \
     && ! getent group vscode
 
-# Workspace startup is repo-owned shell, so it lives in the image instead of
-# being embedded in a template pod manifest.
+# Python environment setup is image-specific startup, so it lives in this image
+# and the template invokes it by name. Extension sync comes from the mounted
+# code-server payload instead.
 COPY --chown=root:root --chmod=0555 \
-    workspaces/workspace-startup.sh \
-    /usr/local/bin/workspace-startup
+    workspaces/python/images/sync-python-environment.sh \
+    /usr/local/bin/sync-python-environment
 COPY --chown=root:root --chmod=0444 \
     workspaces/python/images/activate-venv.sh \
     /etc/profile.d/coder-venv.sh
@@ -107,7 +108,7 @@ COPY --from=project-dependencies --chown=0:0 /opt/project-config /opt/project-co
 COPY --from=project-dependencies --chown=1000:1000 /opt/uv-cache /opt/uv-cache
 
 # The managed config stays immutable in the image while its environment lives
-# on the persistent home volume. workspace-startup syncs it before the Coder
+# on the persistent home volume. sync-python-environment syncs it before the Coder
 # agent starts; every child process then sees the environment as active.
 ENV UV_CACHE_DIR=/opt/uv-cache \
     UV_LINK_MODE=copy \

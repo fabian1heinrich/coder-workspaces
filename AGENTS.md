@@ -26,30 +26,39 @@ Keep these layers separate and independently versioned:
 
 - Workspace runtime: `workspaces/python/images/python.Containerfile`; one image based directly on
   the Microsoft Python dev container. Run as non-root `coder`; exclude code-server, extensions, and project deps.
-- Workspace startup: `workspaces/workspace-startup.sh`; repo-owned shell belongs in the
-  workspace image and is invoked by name from `startup_commands`. Never embed
-  startup logic in a template's pod manifest.
+  Keep templates base-image agnostic: any linux/amd64 glibc image with `/bin/sh`
+  and `curl` or `wget` that runs as UID/GID 1000 must start a workspace. Never
+  require repository scripts, a login shell, or an account name in the image.
+- Workspace startup: platform startup ships with the mounted tooling, not the
+  workspace image. `workspaces/sync-extensions.sh` lives in the code-server
+  payload and `kubernetes-workspace` always runs it. Image-specific startup, such as
+  the Python environment sync, belongs in that image and is invoked by name from
+  `startup_commands`. Never embed startup logic in a template's pod manifest.
   Prefer image-time configuration over a startup step for fixed behaviour that
   the persistent home directory must not mask.
 - code-server: `workspaces/python/images/code-server.Containerfile`; mount its OCI image read-only
-  at `/opt/code-server`; configure the offline module with that prefix.
-- Extensions: `workspaces/python/extensions/python-extensions.Containerfile`; mount approved VSIX
-  files read-only at `/opt/vsix`. The approved set is platform state: rebuild it
-  from the payload when its fingerprint changes, and leave it alone when it does not.
+  at `/opt/code-server`; configure the offline module with that prefix. The
+  payload also carries `libexec/sync-extensions`.
+- Extensions: `workspaces/python/extensions/python-extensions.Containerfile`; install the
+  approved VSIX files with the pinned code-server at image build and mount that
+  installed directory read-only at `/opt/vsix`. Never install extensions at
+  workspace startup. The approved set is platform state: copy it from the
+  payload when its fingerprint changes, and leave it alone when it does not.
 - Persistence: mount `/home/coder` on persistent writable storage so repositories, caches, settings, environments, and extensions survive pod replacement.
 - Local deployment: `dev/` owns the Community server package, publisher
   overlay, built-in provisioner permissions, network policy, PostgreSQL
   connection, and Helm values.
 - Publisher runtime: `publisher.Containerfile` owns the reusable, generic Coder CLI runner. It carries no OpenTofu and no provider mirror.
 - Modules/templates: `modules/` owns pinned OpenTofu OCI artifacts and the
-  repository-owned `workspace-pod` module; `workspaces/` owns the
+  repository-owned `kubernetes-workspace` module; `workspaces/` owns the
   self-contained workspace templates. The publisher mounts the modules image
   read-only at `/opt/coder-modules` and bundles referenced upstream sources
   into each template under `./modules/` before hashing and uploading it.
   Built-in provisioners resolve these relative sources from the template
   archive; do not add a modules-image mount to the control plane.
   A template declares its parameters, agent, and metadata and delegates its
-  Pod and persistent home to `workspace-pod`; never duplicate a pod spec
+  Kubernetes resources, their names and labels, and the persistent home to
+  `kubernetes-workspace`; never duplicate a pod spec or workspace identity
   between templates.
 - Projects: `workspaces/python/projects.json` is the single project catalog.
   The build, the CI matrix, and the template derive from it, and a deployment

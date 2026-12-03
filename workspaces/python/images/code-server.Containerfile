@@ -19,6 +19,12 @@ RUN set -eu; \
   | awk -v expected="${CODE_SERVER_VERSION}" \
   '$1 == expected { found = 1 } END { exit !found }'
 
+# The extension sync ships with the editor it installs into, so it reaches every
+# workspace through this mount and no workspace image has to carry it. The Pod
+# runs it with `sh`, which keeps it independent of the mount's exec permission.
+COPY --chmod=0555 workspaces/sync-extensions.sh /opt/code-server/libexec/sync-extensions
+RUN sh -n /opt/code-server/libexec/sync-extensions
+
 FROM scratch
 
 ARG CODE_SERVER_VERSION=4.135.0
@@ -30,6 +36,7 @@ LABEL org.opencontainers.image.title="Coder code-server standalone payload" \
   org.opencontainers.image.version="${IMAGE_VERSION}" \
   io.coder.code-server.version="${CODE_SERVER_VERSION}" \
   io.coder.code-server.source-image="ghcr.io/coder/code-server@sha256:ccd326184d71efc5ebb94155eda7bb30153902342a35dbc8525450d81aa55012" \
-  io.coder.image-volume.mount-path="/opt/code-server"
+  io.coder.image-volume.mount-path="/opt/code-server" \
+  io.coder.code-server.extension-sync="/opt/code-server/libexec/sync-extensions"
 
 COPY --from=source /opt/code-server/ /

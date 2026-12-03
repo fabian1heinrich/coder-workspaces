@@ -16,6 +16,5 @@ configMapGenerator:
       - locals.tf
       - parameters.tf
       - projects.json
-      - storage.tf
       - variables.tf
       - versions.tf

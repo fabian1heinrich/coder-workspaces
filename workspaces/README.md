@@ -11,9 +11,11 @@ This directory owns two Coder templates for disconnected Kubernetes:
 
 Both templates carry their upstream module sources under `./modules/` in the
 published archive. Each revision retains its own sources independently of later
-module image releases. Both create their Pod and persistent home through the
-shared [`workspace-pod`](../modules/workspace-pod/README.md) module in the Coder
-template archive, so they persist `/home/coder`, request and limit CPU and
+module image releases. Both create their Kubernetes resources and persistent
+home through the shared
+[`kubernetes-workspace`](../modules/kubernetes-workspace/README.md) module in
+the Coder template archive, which also derives their names and labels from the
+workspace identity. They persist `/home/coder`, request and limit CPU and
 memory, limit ephemeral storage, and run as UID/GID 1000 with the restricted
 pod defaults identically.
 Both templates set the **Dark 2026** theme and disable Copilot Chat in
@@ -24,23 +26,35 @@ template gets checksum-locked `kubectl` and Helm clients from its dedicated
 workspace image. Startup never contacts package managers, extension
 marketplaces, or public artifact registries.
 
-Startup is `workspace-startup` from the workspace image, not shell embedded in
-the template. It reconciles the approved extension set and syncs managed
-projects' locked dependencies before the Coder agent starts. The shared Pod
-module passes the VSIX image digest as `CODER_VSIX_IMAGE_DIGEST`.
-A changed digest rebuilds the installed set
-from `/opt/vsix`; an empty payload clears it, while a missing mount fails startup.
+Platform startup ships with the mounted tooling, so templates do not depend on
+the workspace base image. Before the Coder agent starts, the shared Pod module
+runs `/opt/code-server/libexec/sync-extensions` from the code-server payload,
+then any image-specific `startup_commands`; the Python template uses this to
+sync managed projects' locked dependencies. The module passes the VSIX image
+digest as `CODER_VSIX_IMAGE_DIGEST`. The VSIX payload holds the approved set
+already installed by the pinned code-server at image build, so a changed digest
+replaces the installed set with a plain copy from `/opt/vsix` instead of
+installing each extension. An empty payload clears the set, while a missing
+mount or a payload of `.vsix` archives fails startup.
 An unchanged digest leaves the installed directory untouched, including user
 changes. This manages the supplied baseline rather than enforcing installed
-contents continuously. Publish the matching template and rebuilt runtime images
-together when changing this startup contract.
+contents continuously. Publish the matching template and rebuilt code-server
+payload together when changing this startup contract.
+
+A workspace image must be linux/amd64 with glibc (the mounted code-server build
+is not musl-compatible), provide `/bin/sh` plus `curl` or `wget` for Coder's
+agent download, and run as UID/GID 1000. The module sets `HOME=/home/coder` on
+the persistent volume; the login shell, account name, and tools stay
+image-owned. A passwd entry for UID 1000 is recommended for Git and SSH.
+Templates that keep the default read-only root filesystem also need an image
+that writes only to `/home/coder` and `/tmp`.
 
 Repository authentication is deployment-owned. `git_auth_mode` explicitly
 selects `anonymous`, `secret`, or `external-auth`. Secret mode consumes a
 generic Kubernetes Secret with `username` and `password` keys through the
-shared workspace-pod module; external-auth uses a configured Coder provider.
+shared kubernetes-workspace module; external-auth uses a configured Coder provider.
 The shared module supplies Secret credentials through Git's runtime
-credential-helper configuration, while the workspace image, startup command,
+credential-helper configuration, while the workspace image, startup commands,
 and persistent home remain independent of that choice.
 
 See the [Python workspace](python/README.md) and [Kubernetes
@@ -67,7 +81,7 @@ versions and Coder-managed OpenTofu state still require privileged access.
   access or cluster-wide workspace management.
 - The publisher must be able to pull the package's pinned modules image from
   the internal registry and mount it read-only at `/opt/coder-modules`.
-  Publication bundles upstream sources and `workspace-pod` into each template
+  Publication bundles upstream sources and `kubernetes-workspace` into each template
   archive; the built-in provisioner uses that archive and its offline provider
   mirror. See [module distribution and migration](../modules/README.md).
 - Kubernetes and a compatible CRI supporting `spec.volumes[].image`. Image

@@ -20,9 +20,10 @@ Startup script, shell hook, and image-label changes reuse that stage. Local buil
 enable layer caching. Changing dependency inputs or clearing the build cache
 requires downloading again.
 
-The Python template calls the image's `workspace-startup` before the agent.
-The sandbox passes the selected image's `VIRTUAL_ENV` when set. With the shared
-startup script, an empty value skips Python setup. The supplied Python images
+The Python template calls the image's `sync-python-environment` before the
+agent, after the platform's extension sync. The sandbox passes the selected
+image's `VIRTUAL_ENV` when set, and skips the call for an image without the
+script; an empty value also skips Python setup. The supplied Python images
 create the venv if absent, including in an existing home volume, and fail
 startup if its interpreter cannot run from that location. The runtime exports
 `VIRTUAL_ENV` and places the venv's `bin` first on `PATH`. Image-owned Bash and

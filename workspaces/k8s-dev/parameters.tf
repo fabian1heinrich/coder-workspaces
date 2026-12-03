@@ -126,4 +126,3 @@ data "coder_parameter" "home_disk_size" {
 }
 
 data "coder_workspace" "me" {}
-data "coder_workspace_owner" "me" {}

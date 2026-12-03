@@ -20,8 +20,11 @@ values prefilled. Selecting `sandbox` additionally lets the user set the
 workspace, code-server, and VSIX payload images. Image
 references are paths within the deployment-owned registry: the template
 prepends the registry from its default workspace image and requires every
-selection to be digest-pinned. Custom images must implement the same runtime
-and mounted-payload layouts as the repository-owned defaults.
+selection to be digest-pinned. A custom workspace image only needs the
+[workspace image contract](../README.md#runtime-behavior); it needs no
+repository scripts. Custom code-server and VSIX payloads must keep the
+repository-owned layouts: `libexec/sync-extensions` in code-server, and an
+extensions directory installed by the matching code-server in the VSIX image.
 These choices provide sandbox flexibility; an internal digest pin does not by
 itself establish platform approval. The supplied VSIX set is a managed baseline,
 and unchanged payloads preserve user changes to the installed extensions.

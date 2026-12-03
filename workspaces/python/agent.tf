@@ -67,7 +67,7 @@ resource "coder_metadata" "workspace" {
 
   item {
     key   = "Temporary storage"
-    value = "${local.ephemeral_storage_request} requested / ${local.ephemeral_storage_limit} limit; ${local.tmp_size_limit} `/tmp` limit"
+    value = "${module.workspace.ephemeral_storage.request} requested / ${module.workspace.ephemeral_storage.limit} limit; ${module.workspace.ephemeral_storage.tmp_limit} `/tmp` limit"
   }
 
   item {

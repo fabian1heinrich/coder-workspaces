@@ -8,7 +8,7 @@ on:
       - "*.Containerfile"
       - "modules/Containerfile"
       - "modules/modules.lock"
-      - "workspaces/workspace-startup.sh"
+      - "workspaces/sync-extensions.sh"
       - "workspaces/python/images/**"
       - "workspaces/python/extensions/**"
       - "workspaces/python/projects.json"

@@ -60,16 +60,9 @@ COPY --from=tools --chown=root:root --chmod=0555 \
     /out/kubectl \
     /usr/local/bin/
 
-# Workspace startup is repo-owned shell, so it lives in the image instead of
-# being embedded in a template pod manifest.
-COPY --chown=root:root --chmod=0555 \
-    workspaces/workspace-startup.sh \
-    /usr/local/bin/workspace-startup
-
 RUN set -eux; \
     test -x /usr/local/bin/helm; \
-    test -x /usr/local/bin/kubectl; \
-    test -x /usr/local/bin/workspace-startup
+    test -x /usr/local/bin/kubectl
 
 ENV HOME=/home/coder \
     SHELL=/usr/bin/zsh \

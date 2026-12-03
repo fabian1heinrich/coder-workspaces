@@ -5,7 +5,7 @@ namespace: coder-template-publisher
 resources:
   - auth-secret.yaml
   - variables.yaml
-  - ../../modules/workspace-pod
+  - ../../modules/kubernetes-workspace
   - ../../template-publisher/base
   - ../../workspaces/k8s-dev
   - ../../workspaces/python

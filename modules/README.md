@@ -17,19 +17,22 @@ provisioners use the archive and the control plane's offline provider mirror;
 they need no modules-image mount or module registry access. The publisher only
 assembles and uploads files; it does not run OpenTofu.
 
-`workspace-pod/` is a repository-owned module. The publisher copies it into
-each template archive, which resolves it through the relative
-`./workspace-pod` path; the module image contains only upstream modules. It
-creates a workspace's persistent home claim, agent Secret, and Deployment.
-The pod security contract, read-only OCI image volumes, and persistence boundary
-are defined once for every template. It also owns the generic Secret wiring and
-runtime credential-helper configuration for HTTP Git credentials.
+`kubernetes-workspace/` is a repository-owned module. The publisher copies it
+into each template archive, which resolves it through the relative
+`./kubernetes-workspace` path; the module image contains only upstream modules.
+It creates a workspace's persistent home claim, agent Secret, and Deployment,
+and derives their names and labels from the workspace identity. The pod
+security contract, read-only OCI image volumes, and persistence boundary are
+defined once for every template. It also owns the generic Secret wiring and
+runtime credential-helper configuration for HTTP Git credentials. See its
+[README](kubernetes-workspace/README.md) for the Kubernetes provider upgrade
+check.
 
 Module versions, source URLs, and checksums are maintained in `modules.lock`;
 the matching OCI labels are in `Containerfile`. To upgrade a module, update
 those pins and labels, rebuild or publish it, then update every registry-backed
 Zarf consumer to the new digest and republish the templates. Existing template
-revisions retain their bundled sources. A `workspace-pod/` change requires a new
+revisions retain their bundled sources. A `kubernetes-workspace/` change requires a new
 template publication, without rebuilding the upstream modules image. Production
 keeps its pinned upstream module digest until that dependency is deliberately
 upgraded.

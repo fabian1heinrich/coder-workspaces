@@ -11,7 +11,7 @@ umask 077
 coder="${CODER_CLI:-/opt/coder}"
 template_version=0.1.0
 source_dir="${PUBLISHER_SOURCE_DIR:-/source}"
-workspace_pod_source_dir="${PUBLISHER_WORKSPACE_POD_SOURCE_DIR:-/source/workspace-pod}"
+kubernetes_workspace_source_dir="${PUBLISHER_KUBERNETES_WORKSPACE_SOURCE_DIR:-/source/kubernetes-workspace}"
 modules_source_dir="${PUBLISHER_MODULES_SOURCE_DIR:-/opt/coder-modules}"
 work_dir="${PUBLISHER_WORK_DIR:-/workspace/templates}"
 publish_id="${PUBLISH_ID:-}"
@@ -94,7 +94,7 @@ publish_template() {
 
   rm -rf -- "${staged}"
   copy_payload "${source_dir}/${subdirectory}" "${staged}"
-  copy_payload "${workspace_pod_source_dir}" "${staged}/workspace-pod"
+  copy_payload "${kubernetes_workspace_source_dir}" "${staged}/kubernetes-workspace"
   bundle_modules "${staged}"
   # These flat YAML mappings have disjoint keys and end with a newline.
   # Hash and publish the same assembled file, including explicit empty values.

@@ -1,13 +1,3 @@
-variable "start_count" {
-  type        = number
-  description = "1 while the workspace is started, 0 while it is stopped. The Deployment and agent Secret follow this lifecycle; the persistent home claim is kept in both states."
-
-  validation {
-    condition     = contains([0, 1], var.start_count)
-    error_message = "start_count must be 0 or 1."
-  }
-}
-
 variable "namespace" {
   type        = string
   description = "Existing Kubernetes namespace in which workspace resources are created."
@@ -18,29 +8,10 @@ variable "namespace" {
   }
 }
 
-variable "deployment_name" {
-  type        = string
-  description = "Name of the workspace Deployment."
-}
-
-variable "home_claim_name" {
-  type        = string
-  description = "Name of the persistent home PersistentVolumeClaim."
-}
-
-variable "labels" {
+variable "extra_labels" {
   type        = map(string)
-  description = "Labels applied to the Deployment, its Pods, agent Secret, and home claim."
-}
-
-variable "selector_labels" {
-  type        = map(string)
-  description = "Immutable Deployment selector labels. They must carry only stable workspace identity."
-}
-
-variable "owner_email" {
-  type        = string
-  description = "Workspace owner's email address, recorded as an annotation."
+  description = "Template-specific labels added to the Deployment, its Pods, agent Secret, and home claim, such as network policy opt-ins. The module's workspace identity labels take precedence."
+  default     = {}
 }
 
 variable "home_storage_class" {
@@ -61,7 +32,7 @@ variable "home_storage_size" {
 
 variable "workspace_image" {
   type        = string
-  description = "Workspace runtime image, pinned by sha256 digest."
+  description = "Workspace runtime image, pinned by sha256 digest. Any linux/amd64 glibc image with /bin/sh and curl or wget that runs as UID/GID 1000."
 
   validation {
     condition     = can(regex("^[^[:space:]@]+@sha256:[0-9a-f]{64}$", var.workspace_image))
@@ -160,7 +131,7 @@ variable "git_credentials_secret_name" {
 
 variable "startup_commands" {
   type        = list(string)
-  description = "Commands from the workspace image that run, in order, before the agent starts."
+  description = "Optional image-specific commands that run, in order, after the platform extension sync and before the agent starts. Images without their own startup pass none."
   default     = []
 }
 
